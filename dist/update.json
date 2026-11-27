@@ -1,6 +1,6 @@
 {
-  "versionCode": 120,
-  "versionName": "3.99",
+  "versionCode": 121,
+  "versionName": "4.00",
   "apk": "StreamDesk.apk",
-  "notes": "The activity log keeps a full day: fewer repeated lines while paused, one line per download"
+  "notes": "Fixes Livio closing right away on phones with Android 17"
 }

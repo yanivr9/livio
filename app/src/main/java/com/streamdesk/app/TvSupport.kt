@@ -43,7 +43,12 @@ import kotlinx.coroutines.launch
 
 /** True on a TV box such as the Xiaomi Mi Box: operated with a remote, not by touch. */
 fun Context.isTelevision(): Boolean {
-    val mode = (getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
+    // Ask the app's UiModeManager, not this context's: a screen's own one is tied to the screen, and
+    // Android 17 asks the screen for its display. MainActivity calls this from attachBaseContext,
+    // before the screen exists, which crashed on start (NullPointerException in getDisplayId).
+    val mode = runCatching {
+        ((applicationContext ?: this).getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
+    }.getOrNull() ?: (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK)
     return mode == Configuration.UI_MODE_TYPE_TELEVISION ||
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
         !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
