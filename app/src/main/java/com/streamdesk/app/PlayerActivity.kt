@@ -161,6 +161,18 @@ class PlayerActivity : ComponentActivity() {
     private var reachedReady = false
     private var droppedFrames = 0
     private var pausedByStop = false
+    // Off the screen, a live stream that stops playing (paused, the screen locked, a call) still holds the account's
+    // one screen while its connection stays open: after IDLE_CLOSE_MS it is closed, and opened again on return
+    private val idleHandler = Handler(Looper.getMainLooper())
+    private val closeIdle = Runnable {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || player.isPlaying || !streamOpen || !liveLike()) return@Runnable
+        AppLog.i("player", "  not playing for ${IDLE_CLOSE_MS / 1000}s off the screen: closing the stream so the account's screen is free")
+        player.stop()
+        streamOpen = false
+        closedInBackground = true
+        pausedByStop = true
+        stopService(Intent(this, PlaybackService::class.java))
+    }
     private var videoOffInBackground = false   // the sound plays on in the background, so the picture was switched off
     private var closedInBackground = false   // a live stream was closed (not just paused) when the app left the screen
 
@@ -335,6 +347,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        idleHandler.removeCallbacks(closeIdle)
         if (videoOffInBackground) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
             videoOffInBackground = false
@@ -362,6 +375,7 @@ class PlayerActivity : ComponentActivity() {
         if (!isTv && BackgroundAudio.enabled(this)) {
             // The sound goes on; the picture isn't needed while nothing is looking at it
             AppLog.i("player", "  the sound keeps playing in the background")
+            if (!player.isPlaying) idleHandler.postDelayed(closeIdle, IDLE_CLOSE_MS)
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
             videoOffInBackground = true
             return
@@ -400,6 +414,7 @@ class PlayerActivity : ComponentActivity() {
         }
         if (isTv) NowPlaying.clear()
         handler.removeCallbacksAndMessages(null)
+        idleHandler.removeCallbacksAndMessages(null)
         bannerHandler.removeCallbacksAndMessages(null)
         typedNumber.clear()
         runCatching { unregisterReceiver(screenReceiver) }
@@ -690,6 +705,17 @@ class PlayerActivity : ComponentActivity() {
             AppLog.i("player", "  ${if (playWhenReady) "play" else "pause"} requested by $why")
         }
 
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            idleHandler.removeCallbacks(closeIdle)
+            if (!isPlaying && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && castTarget == null) {
+                idleHandler.postDelayed(closeIdle, IDLE_CLOSE_MS)
+            }
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            if (reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) AppLog.i("player", "  sound held back by Android (reason $reason)")
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             AppLog.i("player", "  ${stateName(state)} at ${player.currentPosition / 1000}s")
             when (state) {
@@ -757,7 +783,11 @@ class PlayerActivity : ComponentActivity() {
         if (httpCode in ACCOUNT_BUSY_CODES && busyRetries < BUSY_MAX_RETRIES) {
             busyRetries++
             AppLog.i("player", "  account busy (HTTP $httpCode); trying again ($busyRetries of $BUSY_MAX_RETRIES)")
-            status = Status("Your account is in use on another screen. Trying again ($busyRetries of $BUSY_MAX_RETRIES)…")
+            if (busyRetries == 1) Watch.done(WATCH_KEY)   // the reason is known: not a channel that doesn't answer
+            status = Status(
+                if (busyRetries <= 2) "Your account is in use on another screen. Waiting for it to be free…"
+                else "Your account is being watched on another screen (a TV or another phone). Still waiting… (${busyRetries * BUSY_RETRY_MS / 1000} s)"
+            )
             player.stop()
             handler.postDelayed({ load() }, if (busyRetries == 1) SWITCH_GAP_MS * 2 else BUSY_RETRY_MS)
             return
@@ -1326,7 +1356,8 @@ class PlayerActivity : ComponentActivity() {
         private const val MAX_RETRIES = 5
         private const val LIVE_MAX_RETRIES = 12
         private val ACCOUNT_BUSY_CODES = setOf(458, 429)   // providers answer this when the account's screen limit is reached
-        private const val BUSY_MAX_RETRIES = 4
+        private const val BUSY_MAX_RETRIES = 11   // about 45 seconds: a provider can take that long to free a closed screen
+        private const val IDLE_CLOSE_MS = 60_000L
         private const val BUSY_RETRY_MS = 4_000L
         private const val SWITCH_GAP_MS = 1_200L
         private const val START_TIMEOUT_MS = 15_000L

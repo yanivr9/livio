@@ -1,6 +1,6 @@
 {
-  "versionCode": 121,
-  "versionName": "4.00",
+  "versionCode": 122,
+  "versionName": "4.01",
   "apk": "StreamDesk.apk",
-  "notes": "Fixes Livio closing right away on phones with Android 17"
+  "notes": "A paused channel off the screen frees the account's screen after a minute; when the account is busy, Livio waits up to 45 seconds and says why"
 }
