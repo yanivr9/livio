@@ -2,7 +2,9 @@ package com.streamdesk.app
 
 import android.annotation.SuppressLint
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.BroadcastReceiver
@@ -145,6 +147,7 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var player: ExoPlayer
     private lateinit var http: DefaultHttpDataSource.Factory
     private lateinit var mediaSources: DefaultMediaSourceFactory
+    private var playerView: PlayerView? = null   // the phone's picture with its controls (for the full-screen button)
     private val handler = Handler(Looper.getMainLooper())
 
     private var queue: List<Channel> = emptyList()
@@ -923,6 +926,13 @@ class PlayerActivity : ComponentActivity() {
 
     // ---------- window ----------
 
+    private fun isSideways() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        playerView?.setFullscreenButtonState(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+    }
+
     private fun goFullscreen() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -986,6 +996,16 @@ class PlayerActivity : ComponentActivity() {
                         keepScreenOn = true
                         setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                         setShowSubtitleButton(true)
+                        // ⛶ in the bottom bar: turns the picture sideways to fill the screen, and back upright,
+                        // whichever way the phone is held or its auto-rotate is set
+                        if (!isTv) {
+                            setFullscreenButtonState(isSideways())
+                            setFullscreenButtonClickListener { full ->
+                                AppLog.i("tap", if (full) "full screen (sideways)" else "upright")
+                                requestedOrientation = if (full) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                            }
+                            playerView = this
+                        }
                         // Live TV: nothing to rewind or skip; CH + / − and the guide bar do the channel changing
                         setShowRewindButton(false)
                         setShowFastForwardButton(false)

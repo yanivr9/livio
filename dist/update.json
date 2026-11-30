@@ -1,6 +1,6 @@
 {
-  "versionCode": 122,
-  "versionName": "4.01",
+  "versionCode": 123,
+  "versionName": "4.02",
   "apk": "StreamDesk.apk",
-  "notes": "A paused channel off the screen frees the account's screen after a minute; when the account is busy, Livio waits up to 45 seconds and says why"
+  "notes": "Phone player: a full-screen button (⛶) in the bottom bar turns the picture sideways, and back upright"
 }
