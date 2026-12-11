@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import android.view.KeyEvent
+import android.view.OrientationEventListener
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -337,8 +338,14 @@ class PlayerActivity : ComponentActivity() {
         else -> "state $state"
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (lockedSideways != null) turnWatcher.disable()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (lockedSideways != null && turnWatcher.canDetectOrientation()) turnWatcher.enable()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         AppLog.i("player", "  screen-on flag set: ${window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0}")
     }
@@ -928,6 +935,48 @@ class PlayerActivity : ComponentActivity() {
 
     private fun isSideways() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    // The ⛶ button turns the picture whichever way the phone is held. After that, turning the phone still works:
+    // once the phone is held the way the button chose, turning it the other way turns the picture with it.
+    private var lockedSideways: Boolean? = null    // the way the screen is held by the button (or by turning since)
+    private var heldAsLocked = false               // the phone has been held that way since
+    private var turnedTo: Boolean? = null          // the way the phone now points (sideways?), while it settles
+    private var turnedAt = 0L
+    private val turnWatcher by lazy {
+        object : OrientationEventListener(this) {
+            override fun onOrientationChanged(degrees: Int) {
+                val locked = lockedSideways ?: return
+                val sideways = when {
+                    degrees == ORIENTATION_UNKNOWN -> return
+                    degrees in 60..120 || degrees in 240..300 -> true
+                    degrees <= 25 || degrees >= 335 || degrees in 155..205 -> false
+                    else -> return   // in between: wait
+                }
+                val now = android.os.SystemClock.uptimeMillis()
+                if (sideways != turnedTo) { turnedTo = sideways; turnedAt = now; return }
+                if (now - turnedAt < TURN_SETTLE_MS) return
+                if (sideways == locked) heldAsLocked = true
+                else if (heldAsLocked) {
+                    AppLog.i("player", "  phone turned ${if (sideways) "sideways" else "upright"}: the picture follows")
+                    applyOrientation(sideways)
+                }
+            }
+        }
+    }
+
+    private fun lockOrientation(sideways: Boolean) {
+        heldAsLocked = false
+        turnedTo = null
+        applyOrientation(sideways)
+        heldAsLocked = false
+        if (turnWatcher.canDetectOrientation()) turnWatcher.enable()
+    }
+
+    private fun applyOrientation(sideways: Boolean) {
+        lockedSideways = sideways
+        heldAsLocked = true
+        requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         playerView?.setFullscreenButtonState(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
@@ -1002,7 +1051,7 @@ class PlayerActivity : ComponentActivity() {
                             setFullscreenButtonState(isSideways())
                             setFullscreenButtonClickListener { full ->
                                 AppLog.i("tap", if (full) "full screen (sideways)" else "upright")
-                                requestedOrientation = if (full) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                                lockOrientation(full)
                             }
                             playerView = this
                         }
@@ -1378,6 +1427,7 @@ class PlayerActivity : ComponentActivity() {
         private val ACCOUNT_BUSY_CODES = setOf(458, 429)   // providers answer this when the account's screen limit is reached
         private const val BUSY_MAX_RETRIES = 11   // about 45 seconds: a provider can take that long to free a closed screen
         private const val IDLE_CLOSE_MS = 60_000L
+        private const val TURN_SETTLE_MS = 400L   // the phone must point the new way this long before the picture turns
         private const val BUSY_RETRY_MS = 4_000L
         private const val SWITCH_GAP_MS = 1_200L
         private const val START_TIMEOUT_MS = 15_000L
