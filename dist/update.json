@@ -1,6 +1,6 @@
 {
-  "versionCode": 125,
-  "versionName": "4.04",
+  "versionCode": 126,
+  "versionName": "4.05",
   "apk": "StreamDesk.apk",
-  "notes": "Slide a finger along the bottom tabs to move between them; the TV guide no longer refreshes while Livio is in the background"
+  "notes": "While a finger slides along the tabs, the + button makes way for the floating tab name"
 }

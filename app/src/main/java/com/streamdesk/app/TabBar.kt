@@ -62,7 +62,15 @@ data class SlideTab(val label: String, val icon: ImageVector)
  * it pops up above, and letting go opens that tab (a plain tap works as before).
  */
 @Composable
-fun SlideTabBar(tabs: List<SlideTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun SlideTabBar(
+    tabs: List<SlideTab>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    /** True while a finger is on the bar, so the screen can move things out of the way of the floating name. */
+    onSliding: (Boolean) -> Unit = {},
+) {
+    val sliding by rememberUpdatedState(onSliding)
     val haptics = LocalHapticFeedback.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val choose by rememberUpdatedState(onSelect)
@@ -106,6 +114,7 @@ fun SlideTabBar(tabs: List<SlideTab>, selected: Int, onSelect: (Int) -> Unit, mo
                             val width = size.width.toFloat().coerceAtLeast(1f)
                             var last = indexAt(down.position.x / width)
                             finger = (down.position.x / width).coerceIn(0f, 1f)
+                            sliding(true)
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -118,6 +127,7 @@ fun SlideTabBar(tabs: List<SlideTab>, selected: Int, onSelect: (Int) -> Unit, mo
                             }
                             val chosen = finger?.let { indexAt(it) }
                             finger = null
+                            sliding(false)
                             if (chosen != null) choose(chosen)
                         }
                     },

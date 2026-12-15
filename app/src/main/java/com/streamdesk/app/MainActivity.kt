@@ -421,6 +421,7 @@ private fun HomeScreen(
     val searchFocus = remember { FocusRequester() }
     BackHandler(enabled = searchOpen) { query = ""; searchOpen = false }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
+    var tabSliding by remember { mutableStateOf(false) }   // a finger is sliding along the phone's tab bar
     var sourceFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var kindFilter by rememberSaveable { mutableStateOf<KindFilter?>(null) }
     val progress by store.progress.collectAsState()   // playlists loading right now → status
@@ -1053,10 +1054,13 @@ private fun HomeScreen(
                     tabs = phoneTabs.map { SlideTab(it.label, it.icon()) },
                     selected = phoneTabs.indexOf(section),
                     onSelect = { i -> val s = phoneTabs[i]; if (section != s) AppLog.i("tap", "tab ${s.name}"); section = s; sourceFilter = null; group = null },
+                    onSliding = { tabSliding = it },
                 )
             },
             floatingActionButton = {
-                if (!isTv && section != Section.Playlists) {   // My playlists has its own big Add button
+                // My playlists has its own big Add button; while a finger slides along the tabs, the button makes way
+                // for the floating tab name
+                if (!isTv && section != Section.Playlists && !tabSliding) {
                     FloatingActionButton(
                         onClick = { dialog = HomeDialog.AddPlaylist() },
                         containerColor = Amber,
