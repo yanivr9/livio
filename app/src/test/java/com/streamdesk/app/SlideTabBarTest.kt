@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,6 +61,36 @@ class SlideTabBarTest {
             // The All tab is open: its title shows
             assertTrue(compose.onAllNodesWithText("All channels").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodes(hasText("All") and hasClickAction().not()).fetchSemanticsNodes().isNotEmpty())
+            idle()
+        }
+    }
+
+    @Test
+    fun cancelledSlideKeepsTheTabAndBringsBackThePlusButton() {
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_TOUCHSCREEN, true)
+        seedChannels(context)
+        PhoneView.setGrid(context, false)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.mainClock.autoAdvance = false
+            fun idle() { shadowOf(android.os.Looper.getMainLooper()).idle(); compose.mainClock.advanceTimeBy(600); shadowOf(android.os.Looper.getMainLooper()).idle() }
+            fun plusShown() = compose.onAllNodes(hasContentDescription("Add playlist")).fetchSemanticsNodes().isNotEmpty()
+            repeat(6) { idle() }
+            assertTrue("+ button before sliding", plusShown())
+            val sport = compose.onAllNodes(hasText("Sport") and hasClickAction())[0]
+            val all = compose.onAllNodes(hasText("All") and hasClickAction())[0]
+            val from = sport.fetchSemanticsNode().boundsInRoot.center
+            val to = all.fetchSemanticsNode().boundsInRoot.center
+            val titleBefore = compose.onAllNodesWithText("All channels").fetchSemanticsNodes().size
+            compose.onRoot().performTouchInput { down(from); moveTo(to) }
+            idle()
+            // While sliding the + button makes way for the tab name
+            assertTrue("+ button hidden while sliding", !plusShown())
+            // The system takes the touch (ACTION_CANCEL): no tab opens, and the + button comes back
+            compose.onRoot().performTouchInput { cancel() }
+            idle()
+            assertTrue("+ button back after a cancelled slide", plusShown())
+            assertTrue("All tab not opened by a cancelled slide",
+                compose.onAllNodesWithText("All channels").fetchSemanticsNodes().size == titleBefore)
             idle()
         }
     }
