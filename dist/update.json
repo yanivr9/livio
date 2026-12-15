@@ -1,6 +1,6 @@
 {
-  "versionCode": 124,
-  "versionName": "4.03",
+  "versionCode": 125,
+  "versionName": "4.04",
   "apk": "StreamDesk.apk",
-  "notes": "Phone player: after the full-screen button, turning the phone upright or sideways turns the picture again"
+  "notes": "Slide a finger along the bottom tabs to move between them; the TV guide no longer refreshes while Livio is in the background"
 }

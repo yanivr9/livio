@@ -1048,21 +1048,12 @@ private fun HomeScreen(
             snackbarHost = { SnackbarHost(snackbar) },
             // Phone: the tabs live at the bottom, with icons (the TV keeps its tab bar at the top)
             bottomBar = {
-                if (!isTv) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    phoneTabs.forEach { s ->
-                        NavigationBarItem(
-                            selected = section == s,
-                            onClick = { section = s; sourceFilter = null; group = null },
-                            icon = { Icon(s.icon(), contentDescription = null) },
-                            label = { Text(s.label, maxLines = 1, softWrap = false) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Amber,
-                                selectedTextColor = Amber,
-                                indicatorColor = Amber.copy(alpha = 0.18f),
-                            ),
-                        )
-                    }
-                }
+                // Slide a finger along it to move between the tabs (a tap works too)
+                if (!isTv) SlideTabBar(
+                    tabs = phoneTabs.map { SlideTab(it.label, it.icon()) },
+                    selected = phoneTabs.indexOf(section),
+                    onSelect = { i -> val s = phoneTabs[i]; if (section != s) AppLog.i("tap", "tab ${s.name}"); section = s; sourceFilter = null; group = null },
+                )
             },
             floatingActionButton = {
                 if (!isTv && section != Section.Playlists) {   // My playlists has its own big Add button

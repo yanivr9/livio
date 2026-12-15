@@ -140,7 +140,7 @@ class CategoriesPhoneTest {
             compose.onNodeWithContentDescription("Back to the categories").performClick(); idle()
             compose.onNodeWithText("Kids").assertExists()
 
-            compose.tab("Favorites").performClick(); idle()
+            compose.tab("Favorites").performClick(); idle(); idle()   // the tab bar switches when the finger lifts
             compose.onAllNodesWithText("$starred · 3", substring = true)[0].assertExists()
             shot("3-favorites")
             compose.onAllNodesWithText("$starred · 3", substring = true)[0].performClick(); idle()

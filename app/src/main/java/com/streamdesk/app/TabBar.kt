@@ -1,0 +1,192 @@
+package com.streamdesk.app
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
+
+/** One tab of [SlideTabBar]. */
+data class SlideTab(val label: String, val icon: ImageVector)
+
+/**
+ * The phone's tab bar, which a finger can slide along: the highlight follows the finger, the name of the tab under
+ * it pops up above, and letting go opens that tab (a plain tap works as before).
+ */
+@Composable
+fun SlideTabBar(tabs: List<SlideTab>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val choose by rememberUpdatedState(onSelect)
+    // While a finger is on the bar: where it is (0 = start, 1 = end of the bar, in screen order), else null
+    var finger by remember { mutableStateOf<Float?>(null) }
+
+    // The bar's background reaches under the phone's own navigation buttons; the tabs sit above them
+    BoxWithConstraints(
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().height(80.dp),
+        contentAlignment = AbsoluteAlignment.TopLeft,
+    ) {
+            val n = tabs.size.coerceAtLeast(1)
+            val slot = maxWidth / n
+            val density = LocalDensity.current
+            fun indexAt(fraction: Float): Int {
+                val i = (fraction * n).toInt().coerceIn(0, n - 1)   // in screen order, left to right
+                return if (rtl) n - 1 - i else i
+            }
+            val hovered = finger?.let { indexAt(it) }
+            val shown = hovered ?: selected
+            // The highlight's centre, as a fraction of the bar from the left: under the finger while sliding,
+            // else (springing) under the open tab
+            val visualIndex = if (rtl) n - 1 - shown else shown
+            val target = finger ?: ((visualIndex + 0.5f) / n)
+            val centre by animateFloatAsState(
+                target,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = if (finger != null) Spring.StiffnessHigh else Spring.StiffnessMediumLow),
+                label = "tab highlight",
+            )
+            val pillWidth = 64.dp
+            val pillX = with(density) { (maxWidth.toPx() * centre - pillWidth.toPx() / 2).roundToInt() }
+            val scale by animateFloatAsState(if (finger != null) 1.12f else 1f, label = "tab highlight size")
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .pointerInput(n, rtl) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            val width = size.width.toFloat().coerceAtLeast(1f)
+                            var last = indexAt(down.position.x / width)
+                            finger = (down.position.x / width).coerceIn(0f, 1f)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val f = (change.position.x / width).coerceIn(0f, 1f)
+                                finger = f
+                                val now = indexAt(f)
+                                if (now != last) { last = now; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                change.consume()
+                            }
+                            val chosen = finger?.let { indexAt(it) }
+                            finger = null
+                            if (chosen != null) choose(chosen)
+                        }
+                    },
+                contentAlignment = AbsoluteAlignment.TopLeft,
+            ) {
+                // The highlight behind the icon
+                Box(
+                    Modifier
+                        .absoluteOffset { IntOffset(pillX, 0) }
+                        .padding(top = 12.dp)
+                        .width(pillWidth)
+                        .height(32.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Amber.copy(alpha = if (finger != null) 0.32f else 0.18f)),
+                )
+                Row(Modifier.fillMaxWidth().fillMaxHeight(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    tabs.forEachIndexed { i, tab ->
+                        val on = i == shown
+                        Column(
+                            Modifier
+                                .width(slot)
+                                .fillMaxHeight()
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    this.selected = i == selected
+                                    onClick { choose(i); true }
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.padding(top = 12.dp).height(32.dp), contentAlignment = Alignment.Center) {
+                                Icon(tab.icon, contentDescription = null, tint = if (on) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                tab.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (on) Amber else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            // While sliding: the name of the tab under the finger, floating above the bar
+            if (hovered != null) {
+                val bubbleX = with(density) { (maxWidth.toPx() * centre).roundToInt() }
+                Box(
+                    Modifier
+                        .zIndex(2f)
+                        .absoluteOffset { IntOffset(bubbleX, -with(density) { 44.dp.roundToPx() }) }
+                        .size(0.dp)
+                        .wrapContentSize(unbounded = true),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.inverseSurface,
+                        shadowElevation = 6.dp,
+                    ) {
+                        Text(
+                            tabs[hovered].label,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+        }
+}
