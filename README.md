@@ -36,12 +36,15 @@ Open a network stream by link, like VLC's "Open Network Stream", and keep a chan
 - **Sound with the screen off** (phone): the channel's sound keeps playing when the screen turns off or you leave the app. A notification shows the channel with a Stop button. ⋮ → Sound with the screen off turns it off, and then a live stream is closed when the app is left.
 - **Auto-reconnect**: a live stream that ends, errors or freezes for 25 s reconnects up to 12 times (1, 2, 4 and 8 s apart, then every 8 s).
 - **What's on now**: Sport channels show the current program and when it ends, from the IPTV provider's guide.
-- **Swipe between tabs** (phone): drag left or right on the channels: they follow your finger, and when you let go the next or previous tab slides in (All, Sport, Israeli TV, Guide, …).
+- **Swipe between tabs** (phone): drag left or right on the channels: they follow your finger, and when you let go the next or previous tab slides in (Sport, Israeli TV, Favorites, All).
 - **Quality on this TV**: on a TV the tiles pick Full HD at most, because the Mi Box takes minutes to show a picture on these 4K streams. ⋮ → Quality on this TV switches 4K back on. 
 - **Slow start check**: a channel with no picture after 15 s is tried once more; then the app asks the provider how many screens are in use and says if another screen is playing.
 - **Israeli TV tab**: Channel 11 (Kan), 12, 13, 14 and 15 first, then every other Israeli channel the provider has (news, kids, movies, series, YES, HOT, FreeTV, Cellcom, Partner), each once in the best quality. Sport channels stay in the Sport tab. Channels the account doesn't have are left out.
-- **TV guide**: the Guide tab lists today's and tomorrow's programs on all Sport channels in time order (OK on a program
-  that's on now plays it). Each IPTV channel's menu also has "TV guide" for its full schedule.
+- **TV guide**: each IPTV channel's menu has "TV guide" for its schedule (OK or a tap on a program that's on now
+  plays it).
+- **Slide along the tabs** (phone): put a finger on the bottom tab bar and slide. The highlight follows the finger, the
+  name of the tab under it floats above the bar, the + button makes way for it, and letting go opens that tab. A quick
+  tap opens a tab as before, without the floating name. If the system takes the touch (screen off, a call), nothing opens.
 - **Channels on screen** (TV): the home screen opens with 12 channel tiles (4 × 3) that fill the screen. ⋮ → Channels on screen cycles 6 / 9 / 12 / 15 / 20.
 - **Open on last channel** (TV): off by default, so the app opens on its channels. ⋮ → Open on last channel turns it on.
 - **New version notice**: ⋮ → Check for updates (and once when the app opens) reads `dist/update.json` from the repo and says when there's a newer version; on a phone, Download opens it in the browser. The app doesn't install anything itself (no install-other-apps permission), because Play Protect blocks such apps on TV boxes. `scripts/release.sh` publishes a build there. The link must be reachable without signing in, so the repo has to be public.
@@ -100,7 +103,9 @@ For the Play Store you need a release build signed with your own key (`./gradlew
 | `LinkUi.kt` | TV picker and "Link a phone" screens |
 | `SportList.kt` | The Sport tab: chosen channels, best quality, logos |
 | `Epg.kt` | The provider's guide: what's on now, days |
-| `GuideUi.kt` | Guide tab and a channel's schedule |
+| `GuideUi.kt` | A channel's schedule |
+| `TabBar.kt` | The phone's bottom tab bar, which a finger can slide along |
+| `Categories.kt` | Categories on the All tab: groups, favorites, counts, icons |
 | `Update.kt`, `UpdateUi.kt` | In-app update: check, download, install |
 | `Resume.kt` | Open on the last channel (TV) |
 | `Log.kt`, `SentryLogs.kt` | The activity log on the device, and the same lines plus crashes sent to Sentry |
