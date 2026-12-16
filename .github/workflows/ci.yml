@@ -1,0 +1,75 @@
+name: CI
+
+# Runs the unit tests and the debug build on every push (any branch) and on pull requests,
+# and uploads the debug APK so a pull request can be tried on a phone or TV box before merging.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the older one.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      # The app targets Java 17 (app/build.gradle.kts).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Caches Gradle downloads between runs. The Android SDK comes with the runner.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      # Signed with the repo's debug.keystore, the same key as the installed app,
+      # so it installs over it without uninstalling.
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      # Names the download after the app version, e.g. livio-4.05-debug-apk.
+      - name: Read app version
+        id: version
+        run: echo "name=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # The APK to try before merging. GitHub zips it; the zip holds app-debug.apk.
+      - name: Upload debug APK
+        id: apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: livio-${{ steps.version.outputs.name }}-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      # Puts a download link at the top of the run's Summary page.
+      - name: Download link
+        env:
+          APK_URL: ${{ steps.apk.outputs.artifact-url }}
+          APP_VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          {
+            echo "### Debug APK (version $APP_VERSION)"
+            echo ""
+            echo "[Download the APK]($APK_URL) (a zip with app-debug.apk inside; kept for 14 days)."
+          } >> "$GITHUB_STEP_SUMMARY"
