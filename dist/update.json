@@ -1,6 +1,6 @@
 {
-  "versionCode": 126,
-  "versionName": "4.05",
+  "versionCode": 127,
+  "versionName": "4.06",
   "apk": "StreamDesk.apk",
-  "notes": "While a finger slides along the tabs, the + button makes way for the floating tab name"
+  "notes": "Quick taps on the tabs just open them; My categories counts only its own rows; no grid button over categories"
 }
