@@ -12,8 +12,8 @@ android {
         applicationId = "com.streamdesk.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 126
-        versionName = "4.05"
+        versionCode = 127
+        versionName = "4.06"
     }
 
     // Keep every build signed with the same key, so a new version always installs over the old one

@@ -52,7 +52,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** How long a finger stays still on the tab bar before it counts as sliding (a quicker tap just opens the tab). */
+internal const val SLIDE_AFTER_MS = 150L
 
 /** One tab of [SlideTabBar]. */
 data class SlideTab(val label: String, val icon: ImageVector)
@@ -112,33 +116,52 @@ fun SlideTabBar(
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             val width = size.width.toFloat().coerceAtLeast(1f)
-                            var last = indexAt(down.position.x / width)
-                            finger = (down.position.x / width).coerceIn(0f, 1f)
-                            sliding(true)
+                            val slop = viewConfiguration.touchSlop
+                            var at = (down.position.x / width).coerceIn(0f, 1f)
+                            var last = indexAt(at)
+                            var lastTime = down.uptimeMillis
+                            // A quick tap just opens its tab. Only once the finger moves past the touch slop or
+                            // stays down a moment does the bar start sliding: highlight under the finger, floating
+                            // name, + button out of the way.
+                            var slidingNow = false
+                            fun startSliding() {
+                                if (slidingNow) return
+                                slidingNow = true
+                                finger = at
+                                sliding(true)
+                            }
                             // Only a real lift opens a tab. A cancelled touch (the system or a parent took it) puts
                             // the bar back as it was, like Guitar Coach's tab bar does.
                             var chosen: Int? = null
                             try {
                                 while (true) {
-                                    val event = awaitPointerEvent()
+                                    val wait = SLIDE_AFTER_MS - (lastTime - down.uptimeMillis)
+                                    val event = if (slidingNow || wait <= 0) awaitPointerEvent()
+                                        else withTimeoutOrNull(wait) { awaitPointerEvent() }
+                                    if (event == null) { startSliding(); continue }   // held still: show where it is
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     if (!change.pressed) {
                                         // Compose hands a cancelled touch over as a lift that is already consumed
                                         // (the same test as waitForUpOrCancellation)
-                                        if (!change.isConsumed) chosen = finger?.let { indexAt(it) }
+                                        if (!change.isConsumed) chosen = indexAt((change.position.x / width).coerceIn(0f, 1f))
                                         break
                                     }
-                                    val f = (change.position.x / width).coerceIn(0f, 1f)
-                                    finger = f
-                                    val now = indexAt(f)
-                                    if (now != last) { last = now; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                    at = (change.position.x / width).coerceIn(0f, 1f)
+                                    lastTime = change.uptimeMillis
+                                    if (!slidingNow && (abs(change.position.x - down.position.x) > slop ||
+                                            change.uptimeMillis - down.uptimeMillis >= SLIDE_AFTER_MS)) startSliding()
+                                    if (slidingNow) {
+                                        finger = at
+                                        val now = indexAt(at)
+                                        if (now != last) { last = now; haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                    }
                                     change.consume()
                                 }
                             } finally {
                                 // Also when the gesture is cut off (the bar leaves the screen or restarts), so the
                                 // highlight goes back and the + button shows again
                                 finger = null
-                                sliding(false)
+                                if (slidingNow) sliding(false)
                             }
                             chosen?.let { choose(it) }
                         }

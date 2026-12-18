@@ -885,8 +885,9 @@ private fun HomeScreen(
                             Icon(Icons.Default.Search, contentDescription = t("Search channels"), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
                         }
                     }
-                    if (!LocalIsTv.current) {
-                        // List or grid: the icon shows the view a tap switches to
+                    // List or grid: the icon shows the view a tap switches to. Categories are always a list, so the
+                    // button only shows over channels.
+                    if (!LocalIsTv.current && catList == null) {
                         IconButton(onClick = { phoneGrid = !phoneGrid; PhoneView.setGrid(context, phoneGrid) }) {
                             if (phoneGrid) Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = t("Show as list"), tint = Amber)
                             else Icon(Icons.Default.GridView, contentDescription = t("Show as grid"), tint = Amber)
@@ -1387,7 +1388,8 @@ private fun HomeScreen(
                                     if (inCountry && i == 0) CategoryHeading(t("Tap a category to load its channels"))
                                     if (!inCountry && i == 1 && favCount > 0 && c.kind == CategoryKind.Local) CategoryHeading("★ " + t("Favorite categories"))
                                     if (!inCountry && i == 1 + favCount && c.kind == CategoryKind.Local) {
-                                        CategoryHeading(t("My categories") + " · " + categories.count { it.kind == CategoryKind.Local && it.key != Category.ALL })
+                                        // The rows under this heading: the starred ones are counted above it
+                                        CategoryHeading(t("My categories") + " · " + categories.count { it.kind == CategoryKind.Local && it.key != Category.ALL && !it.favorite })
                                     }
                                     if (i == firstCountry) {
                                         CategoryHeading("🌍 " + t("More countries"))
