@@ -96,6 +96,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -1021,7 +1022,7 @@ class PlayerActivity : ComponentActivity() {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
-                        player = this@PlayerActivity.player
+                        player = NoSpeedPlayer(this@PlayerActivity.player)   // live TV: no "Playback speed" in the ⚙ menu
                         if (isTv) {   // the remote is handled by the activity, not by the view
                             isFocusable = false
                             isFocusableInTouchMode = false
@@ -1468,4 +1469,17 @@ class PlayerActivity : ComponentActivity() {
                 .putExtra(EXTRA_INDEX, index)
                 .putExtra(EXTRA_FORMAT, format.ordinal)
     }
+}
+
+/**
+ * The player as the on-screen controls see it: without the speed command, so their ⚙ menu has no "Playback speed"
+ * (the menu shows it only when the player says it can change speed). Everything else goes to the real player.
+ */
+@OptIn(UnstableApi::class)
+internal class NoSpeedPlayer(player: Player) : ForwardingPlayer(player) {
+    override fun isCommandAvailable(command: Int): Boolean =
+        command != Player.COMMAND_SET_SPEED_AND_PITCH && super.isCommandAvailable(command)
+
+    override fun getAvailableCommands(): Player.Commands =
+        super.getAvailableCommands().buildUpon().remove(Player.COMMAND_SET_SPEED_AND_PITCH).build()
 }
