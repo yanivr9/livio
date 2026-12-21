@@ -55,13 +55,17 @@ Not supported: UDP/RTP multicast, SRT, MMS and DRM-protected streams.
 ## 3D art (Blender)
 
 The launcher icon, the splash logo, the phone's bottom tab icons, the pictures over an empty channel list (no channels,
-no search results, no favorites, no sport or Israeli channels) and the player's "Can't play this stream" card are 3D renders made by
+no search results, no favorites, no sport or Israeli channels), the player's "Can't play this stream" card and every icon in
+the app (`ic3d_*.png`: the ☰ and ⋮ menus, settings, toolbars, the player and dialogs) are 3D renders made by
 `design/blender/render_assets.py`, which builds each model in code and writes the PNGs straight into `app/src/main/res`.
-To change one, edit the script and run it from the repo root (Blender 5.3, about a minute on the CPU):
+To change one, edit the script and run it from the repo root (Blender 5.3, a few minutes on the CPU):
 
 ```
 "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python design/blender/render_assets.py
 ```
+
+Add `-- icons ic3d_cast` (any icon names) to render only those. The app draws icons with `Icon3d(R.drawable.…)`
+(`Icon3d.kt`), never tinted; back arrows, the › chevron, lists and the speaker are mirrored for right-to-left screens.
 
 ## Windows PC
 

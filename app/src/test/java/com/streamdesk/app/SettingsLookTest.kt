@@ -4,12 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -46,11 +40,11 @@ class SettingsLookTest {
                 StreamDeskTheme {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         DrawerSection("Look", divider = false)
-                        DrawerRow(Icons.Default.DarkMode, "Theme", {}) { DrawerSegments(listOf("Phone", "Dark", "Light"), 0) {} }
-                        DrawerRow(Icons.Default.Language, "Language", {}) { DrawerSegments(listOf("Phone", "עב", "ENG"), 2) {} }
-                        DrawerRow(Icons.Default.SignalCellularAlt, "Lower quality on mobile data", {}) { DrawerSwitch(true) {} }
-                        DrawerRow(Icons.Default.PictureInPictureAlt, "Small window when leaving", {}) { DrawerSwitch(true) {} }
-                        DrawerRow(Icons.Default.UnfoldMore, "CH + / − buttons on the picture", {}) { DrawerSwitch(true) {} }
+                        DrawerRow(R.drawable.ic3d_moon, "Theme", {}) { DrawerSegments(listOf("Phone", "Dark", "Light"), 0) {} }
+                        DrawerRow(R.drawable.ic3d_language, "Language", {}) { DrawerSegments(listOf("Phone", "עב", "ENG"), 2) {} }
+                        DrawerRow(R.drawable.ic3d_signal, "Lower quality on mobile data", {}) { DrawerSwitch(true) {} }
+                        DrawerRow(R.drawable.ic3d_pip, "Small window when leaving", {}) { DrawerSwitch(true) {} }
+                        DrawerRow(R.drawable.ic3d_unfold, "CH + / − buttons on the picture", {}) { DrawerSwitch(true) {} }
                     }
                 }
             }

@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,7 +79,7 @@ fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
                     Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = Amber, modifier = Modifier.size(64.dp))
+                    Icon3d(R.drawable.ic3d_update, contentDescription = null, size = 64.dp)
                     Spacer(Modifier.height(16.dp))
                     Text("A new version is ready", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text("Livio ${info.name}", color = Amber, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))

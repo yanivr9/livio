@@ -33,7 +33,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import androidx.compose.material.icons.filled.Cast
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.remember
@@ -67,11 +66,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1199,7 +1193,7 @@ class PlayerActivity : ComponentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Default.Cast, contentDescription = null, tint = Amber, modifier = Modifier.size(48.dp))
+            Icon3d(R.drawable.ic3d_cast, contentDescription = null, size = 48.dp)
             Text("Playing on ${tv.name}", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
             Text(
                 current?.displayName().orEmpty(),
@@ -1324,7 +1318,7 @@ class PlayerActivity : ComponentActivity() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = ::finish) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                Icon3d(R.drawable.ic3d_arrow_back, contentDescription = "Back")
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1355,13 +1349,13 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
             IconButton(onClick = { current?.let(store::toggleFavorite) }) {
-                if (favorite) Icon(Icons.Default.Star, "Remove from favorites", tint = Amber)
-                else Icon(Icons.Outlined.StarBorder, "Add to favorites", tint = Color.White)
+                if (favorite) Icon3d(R.drawable.tab_favorites, "Remove from favorites")
+                else Icon3d(R.drawable.ic3d_star_off, "Add to favorites")
             }
             if (hasQualities) {
-                IconButton(onClick = ::showQualityPicker) { Icon(Icons.Default.HighQuality, "Video quality", tint = Color.White) }
+                IconButton(onClick = ::showQualityPicker) { Icon3d(R.drawable.ic3d_hq, "Video quality") }
             }
-            IconButton(onClick = { showTvPicker = true }) { Icon(Icons.Default.Cast, "Play on TV", tint = Color.White) }
+            IconButton(onClick = { showTvPicker = true }) { Icon3d(R.drawable.ic3d_cast, "Play on TV") }
         }
     }
 
