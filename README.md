@@ -52,6 +52,17 @@ Open a network stream by link, like VLC's "Open Network Stream", and keep a chan
 
 Not supported: UDP/RTP multicast, SRT, MMS and DRM-protected streams.
 
+## 3D art (Blender)
+
+The launcher icon, the splash logo, the phone's bottom tab icons, the pictures over an empty channel list (no channels,
+no search results, no favorites, no sport or Israeli channels) and the player's "Can't play this stream" card are 3D renders made by
+`design/blender/render_assets.py`, which builds each model in code and writes the PNGs straight into `app/src/main/res`.
+To change one, edit the script and run it from the repo root (Blender 5.3, about a minute on the CPU):
+
+```
+"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python design/blender/render_assets.py
+```
+
 ## Windows PC
 
 `desktop/` is a Windows program with the same screens as the LG app (it reuses `webos/`), for keyboard and mouse. See `desktop/README.md`.

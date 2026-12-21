@@ -1382,6 +1382,12 @@ class PlayerActivity : ComponentActivity() {
             shape = RoundedCornerShape(12.dp),
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The pulled-out plug (rendered by design/blender/render_assets.py, 2:1) across the top of the card
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.error_stream),
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).size(width = 192.dp, height = 96.dp),
+                )
                 Text("Can't play this stream", style = MaterialTheme.typography.titleMedium, color = OnAir)
                 Text(s.text, style = MaterialTheme.typography.bodyMedium)
                 if (isTv) Text("Press OK to try again, or ▲ ▼ to change channel.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

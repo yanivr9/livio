@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -86,3 +87,48 @@ class QaShotsPhoneLight : QaShotsBase() { override val tag = "light"; override v
 @RunWith(AndroidJUnit4::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-port-xxhdpi")
 class QaShotsPhoneHebrew : QaShotsBase() { override val tag = "hebrew"; override val lang = LangMode.Hebrew }
+
+/** The empty screens with their 3D pictures, on a fresh install that has only the sample channels: no sport, no
+ *  Israeli channels and no favorites (only with -Dqashots=<folder>). */
+@RunWith(AndroidJUnit4::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-port-xxhdpi")
+class QaShotsEmpty {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test
+    fun emptyScreens() {
+        val dir = System.getProperty("qashots")?.let(::File)
+        assumeTrue(dir != null)
+        val context: Context = ApplicationProvider.getApplicationContext()
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_TOUCHSCREEN, true)
+        ChannelStore.resetForTests()
+        listOf("channels.json", "playlists.json", "recent.json").forEach { File(context.filesDir, it).delete() }
+        ThemePrefs.set(context, ThemeMode.Dark)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.mainClock.autoAdvance = false
+            fun shot(name: String) {
+                compose.mainClock.advanceTimeBy(2_000)
+                shadowOf(android.os.Looper.getMainLooper()).idle()
+                scenario.onActivity { a ->
+                    val v = a.window.decorView
+                    val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                    v.draw(android.graphics.Canvas(b))
+                    File(dir, "empty-$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+            fun open(tab: String) = compose.bottomTab(t(tab)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            shot("start")   // also lets the launch screen give way to the channels
+            open("Sport"); shot("sport")
+            open("Israeli TV"); shot("israel")
+            open("Favorites"); shot("favorites")
+        }
+    }
+}
+
+/** The phone's bottom tab with this name: of every tappable node with the text, the lowest on the screen (the menu drawer has some of the same words). */
+internal fun androidx.compose.ui.test.SemanticsNodeInteractionsProvider.bottomTab(name: String): androidx.compose.ui.test.SemanticsNodeInteraction {
+    val all = onAllNodes(androidx.compose.ui.test.hasText(name) and androidx.compose.ui.test.hasClickAction())
+    val nodes = all.fetchSemanticsNodes()
+    check(nodes.isNotEmpty()) { "no tappable \"$name\" on the screen" }
+    return all[nodes.indices.maxBy { nodes[it].boundsInRoot.top }]
+}

@@ -1052,7 +1052,7 @@ private fun HomeScreen(
             bottomBar = {
                 // Slide a finger along it to move between the tabs (a tap works too)
                 if (!isTv) SlideTabBar(
-                    tabs = phoneTabs.map { SlideTab(it.label, it.icon()) },
+                    tabs = phoneTabs.map { SlideTab(it.label, it.icon(), it.art()) },
                     selected = phoneTabs.indexOf(section),
                     onSelect = { i -> val s = phoneTabs[i]; if (section != s) AppLog.i("tap", "tab ${s.name}"); section = s; sourceFilter = null; group = null },
                     onSliding = { tabSliding = it },
@@ -2267,12 +2267,28 @@ private fun EmptyState(section: Section, filtered: Boolean) {
         section == Section.Playlists -> ""
         else -> t("No channels yet. Paste a stream link above, or import an M3U playlist with the + button.")
     }
-    Text(
-        text,
-        modifier = Modifier.fillMaxWidth().padding(32.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    if (text.isEmpty()) return
+    // A 3D picture over the words (rendered by design/blender/render_assets.py)
+    val art = when {
+        filtered -> R.drawable.empty_search
+        section == Section.Favorites -> R.drawable.empty_favorites
+        section == Section.Israel -> R.drawable.empty_israel
+        section == Section.Sport -> R.drawable.empty_sport
+        else -> R.drawable.empty_channels
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Image(painterResource(art), contentDescription = null, modifier = Modifier.size(120.dp))
+        Text(
+            text,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 @Composable
@@ -2691,6 +2707,15 @@ private fun updatedAgo(at: Long): String {
         minutes < 48 * 60 -> t("yesterday")
         else -> t("%d days ago").format(minutes / (24 * 60))
     }
+}
+
+/** The tab's 3D picture on the phone's tab bar (rendered by design/blender/render_assets.py), or null for the plain icon. */
+private fun Section.art(): Int? = when (this) {
+    Section.Sport -> R.drawable.tab_sport
+    Section.Israel -> R.drawable.tab_tv
+    Section.Favorites -> R.drawable.tab_favorites
+    Section.All -> R.drawable.tab_all
+    Section.Playlists -> null
 }
 
 /** The bottom bar's icon for each tab. */
