@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -133,8 +130,8 @@ fun PhoneTile(
                 .semantics { contentDescription = if (channel.favorite) t("Remove from favorites") else t("Add to favorites") },
             contentAlignment = Alignment.Center,
         ) {
-            if (channel.favorite) Icon(Icons.Default.Star, null, tint = Amber, modifier = Modifier.size(16.dp))
-            else Icon(Icons.Outlined.StarBorder, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            if (channel.favorite) Icon3d(R.drawable.tab_favorites, null, size = 16.dp)
+            else Icon3d(R.drawable.ic3d_star_off, null, size = 16.dp)
         }
         DropdownMenu(menu, onDismissRequest = { menu = false }) { menuItems { menu = false } }
     }

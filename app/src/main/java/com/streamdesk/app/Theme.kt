@@ -14,6 +14,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 
 val Amber = Color(0xFFFF9F1C)   // tally-light amber
 val OnAir = Color(0xFFFF4D4D)
@@ -103,4 +108,33 @@ fun StreamDeskTheme(isTv: Boolean = false, alwaysDark: Boolean = false, content:
             if (isTv) CompositionLocalProvider(LocalIndication provides TvFocusIndication, content = content) else content()
         }
     }
+}
+
+/**
+ * The home screen's backdrop, "Studio glow": a warm orange light behind the top bar that fades into the theme's
+ * background, and a faint cool light from the bottom corner, like the studio the 3D icons were rendered in. Sized by
+ * the screen's shorter side, so a phone and a TV in landscape get the same soft glow.
+ */
+@Composable
+fun Modifier.studioGlow(): Modifier {
+    val base = MaterialTheme.colorScheme.background
+    val dark = base.luminance() < 0.5f
+    val warm = if (dark) Amber.copy(alpha = 0.20f) else Color(0xFFFFC478).copy(alpha = 0.30f)
+    val cool = if (dark) Color(0xFF46829B).copy(alpha = 0.22f) else Color(0xFFAACDDE).copy(alpha = 0.35f)
+    return drawBehind {
+        drawRect(base)
+        val r = size.minDimension
+        drawRect(softLight(warm, Offset(size.width / 2, -0.15f * r), 1.05f * r))
+        drawRect(softLight(cool, Offset(size.width - 0.05f * r, size.height + 0.08f * r), 1.2f * r))
+    }
+}
+
+/** A round light that eases out to nothing at its edge (a plain radial gradient ends in a visible ring). */
+private fun softLight(colour: Color, centre: Offset, radius: Float): Brush {
+    val stops = (0..8).map { i ->
+        val t = i / 8f
+        val u = 1 - t
+        t to colour.copy(alpha = colour.alpha * u * u * (3 - 2 * u))
+    }
+    return Brush.radialGradient(*stops.toTypedArray(), center = centre, radius = radius)
 }

@@ -73,15 +73,21 @@ class PhoneScreensTest {
             compose.waitForIdle()
             compose.onAllNodesWithText("HOT Cinema")[0].assertExists()   // still scrolled to where it was
 
-            // The side menu (☰) and the problem report
+            // The side menu (☰) opens; the problem report entries are hidden while Problems.OFFER_REPORTS is off
             compose.onNodeWithContentDescription("Menu").performClick()
             compose.waitForIdle()
-            // (Taps don't reach pop-up windows in this simulator, so the entry is pressed directly)
-            compose.onNodeWithText("Send problem report").performSemanticsAction(SemanticsActions.OnClick)
-            compose.waitForIdle()
-            compose.onNodeWithText("Problem report").assertExists()
-            compose.onNodeWithText("Copy").performSemanticsAction(SemanticsActions.OnClick)
-            compose.waitForIdle()
+            compose.onNodeWithText("About").assertExists()
+            if (Problems.OFFER_REPORTS) {
+                // (Taps don't reach pop-up windows in this simulator, so the entry is pressed directly)
+                compose.onNodeWithText("Send problem report").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+                compose.onNodeWithText("Problem report").assertExists()
+                compose.onNodeWithText("Copy").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+            } else {
+                compose.onAllNodesWithText("Send problem report").assertCountEquals(0)
+                compose.onAllNodesWithText("Problems from TV").assertCountEquals(0)
+            }
         }
     }
 

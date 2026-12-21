@@ -11,10 +11,11 @@ app/src/main/res:
                                       no search results (magnifier), no favorites (star), no sport (ball on grass),
                                       no Israeli channels (satellite dish)
   - drawable-xxxhdpi/error_stream.png the player's "Can't play this stream" card (a pulled-out plug and a spark)
+  - drawable-xxxhdpi/ic3d_*.png       every other icon in the app: menus, settings, toolbars, the player and dialogs
 
 Run from the repo root:
   "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" -b --factory-startup --python design/blender/render_assets.py
-Add "-- tabs", "-- logo" or "-- empty" after the script to render only one group.
+Add "-- tabs", "-- logo", "-- empty" or "-- icons" after the script to render only one group.
 
 Everything is built from code, so a change of colour or shape is a change here and a re-run, with no .blend to keep.
 """
@@ -108,7 +109,8 @@ def frame(cam, fill, aspect=1.0):
     inv = cam.matrix_world.inverted()
     xs, ys = [], []
     for obj in bpy.context.scene.objects:
-        if obj.type != "MESH":
+        # Text counts; a hidden cutter (a boolean's tool) doesn't
+        if obj.type not in ("MESH", "FONT") or obj.hide_render:
             continue
         ev = obj.evaluated_get(deps)
         mesh = ev.to_mesh()
@@ -416,6 +418,416 @@ def build_error_stream():
          bevel=0.03, loc=(0.0, -0.2, 0.62))
 
 
+# ---------- icons ----------
+# Every other icon in the app (the ☰ and ⋮ menus, settings, toolbars, the player, dialogs) as ic3d_*.png. Controls
+# (back, close, ⋮, ☰, arrows) are glossy steel grey, which shows on both the dark and the light theme.
+
+STEEL = srgb("78909C")
+MOON = srgb("FFD166")
+
+
+def steel():
+    return material("Steel", STEEL, rough=0.22, coat=1.0)
+
+
+def gloss(name, colour, emit=0.0):
+    return material(name, colour, rough=0.28, coat=1.0, emit=colour if emit else None, emit_strength=emit)
+
+
+def ink():
+    return material("Ink", INK, rough=0.35, coat=0.6)
+
+
+def turn(obj, degrees):
+    """Turns a flat shape on screen, anticlockwise. Shapes face the camera (-Y), so this is a turn about Y."""
+    obj.rotation_euler = (0, -math.radians(degrees), 0)
+    return obj
+
+
+def polar(r, degrees, c=(0, 0)):
+    return (c[0] + r * math.cos(math.radians(degrees)), c[1] + r * math.sin(math.radians(degrees)))
+
+
+def arc(r, a0, a1, n, c=(0, 0)):
+    return [polar(r, a0 + (a1 - a0) * k / n, c) for k in range(n + 1)]
+
+
+def ribbon(name, outer, inner, depth, mats, bevel=0.05, closed=True, loc=(0, 0, 0)):
+    """A flat band between two outlines with as many points each (a ring when closed), pushed back by [depth]."""
+    bm = bmesh.new()
+    o = [bm.verts.new((x, 0, z)) for x, z in outer]
+    i = [bm.verts.new((x, 0, z)) for x, z in inner]
+    n = len(o)
+    for k in range(n if closed else n - 1):
+        j = (k + 1) % n
+        bm.faces.new((o[k], o[j], i[j], i[k]))
+    ext = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
+    for v in (e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)):
+        v.co.y += depth
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj = link(name, bm)
+    obj.location = loc
+    return finish(obj, mats, bevel=bevel, segments=4)
+
+
+def band(name, r, w, a0, a1, depth, mats, c=(0, 0), bevel=0.05, loc=(0, 0, 0)):
+    """A piece of a ring, [w] wide, from angle [a0] to [a1] (degrees, anticlockwise from the right)."""
+    closed = abs(a1 - a0) >= 360
+    n = 64 if closed else max(8, int(abs(a1 - a0) / 5))
+    outer, inner = arc(r + w / 2, a0, a1, n, c), arc(r - w / 2, a0, a1, n, c)
+    if closed:
+        outer, inner = outer[:-1], inner[:-1]
+    return ribbon(name, outer, inner, depth, mats, bevel, closed, loc)
+
+
+def stroke(pts, t):
+    """The outline of a line [t] thick through [pts], with mitred corners and square ends."""
+    def normal(a, b):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dz)
+        return (-dz / length, dx / length)
+    left, right = [], []
+    for k, p in enumerate(pts):
+        if k == 0 or k == len(pts) - 1:
+            nx, nz = normal(pts[0], pts[1]) if k == 0 else normal(pts[-2], pts[-1])
+            m = 1.0
+        else:
+            n1, n2 = normal(pts[k - 1], p), normal(p, pts[k + 1])
+            bx, bz = n1[0] + n2[0], n1[1] + n2[1]
+            bl = math.hypot(bx, bz)
+            nx, nz = bx / bl, bz / bl
+            m = 1 / max(0.3, nx * n1[0] + nz * n1[1])
+        h = t / 2 * m
+        left.append((p[0] + nx * h, p[1] + nz * h))
+        right.append((p[0] - nx * h, p[1] - nz * h))
+    return left + right[::-1]
+
+
+def rounded_rect(w, h, r, n=6):
+    pts = []
+    for cx, cz, a in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        pts += arc(r, a, a + 90, n, (cx, cz))
+    return pts
+
+
+def arrow(length=2.0, shaft=0.56, head=1.6, head_len=0.85):
+    """An arrow pointing left."""
+    l = length / 2
+    b = -l + head_len
+    return [(-l, 0), (b, head / 2), (b, shaft / 2), (l, shaft / 2), (l, -shaft / 2), (b, -shaft / 2), (b, -head / 2)]
+
+
+def lens(w, h, n=16):
+    """An eye shape [2w] wide and [2h] high, its top and bottom arcs of one circle."""
+    big = (w * w + h * h) / (2 * h)
+    c = big - h
+    top = [(x, math.sqrt(big * big - x * x) - c) for x in (-w + 2 * w * k / n for k in range(n + 1))]
+    return top + [(x, -z) for x, z in reversed(top[1:-1])]
+
+
+def coin(name, r, depth, loc, mats):
+    """A disc facing the camera."""
+    return cylinder(name, r, depth, loc, mats, rot=(math.radians(90), 0, 0))
+
+
+def device(w, h, x=0.0, z=0.0):
+    """A graphite screen (TV or phone) with glowing sky-blue glass."""
+    body = material("Body", srgb("323C42"), rough=0.4, coat=0.6)
+    glass = material("Glass", INK, rough=0.1, coat=1.0, emit=SKY, emit_strength=0.55)
+    box("Body", (w, 0.3, h), loc=(x, 0, z), mats=[body], bevel=min(w, h) * 0.08)
+    box("Screen", (w - 0.24, 0.06, h - 0.24), loc=(x, -0.15, z), mats=[glass], bevel=0.05)
+
+
+def text(body, size, loc, mats, depth=0.06):
+    cu = bpy.data.curves.new(body, "FONT")
+    bold = "C:/Windows/Fonts/arialbd.ttf"
+    if os.path.exists(bold):
+        cu.font = bpy.data.fonts.load(bold)
+    cu.body = body
+    cu.size = size
+    cu.extrude = depth
+    cu.bevel_depth = 0.015
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    for m in mats:
+        cu.materials.append(m)
+    obj = bpy.data.objects.new(body, cu)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = (math.radians(90), 0, 0)
+    return obj
+
+
+def icon_star_off():
+    """Not a favorite: a hollow steel star."""
+    ribbon("Star", star(1.0, 0.48), star(0.6, 0.27), 0.36, [steel()], bevel=0.06)
+
+
+def icon_arrow_back():
+    slab("Arrow", arrow(), 0.36, 0.08, [steel()], bevel=0.08)
+
+
+def icon_chevron():
+    slab("Chevron", stroke([(-0.45, 0.9), (0.45, 0), (-0.45, -0.9)], 0.5), 0.36, 0.06, [steel()], bevel=0.08)
+
+
+def icon_close():
+    red = gloss("Red", ON_AIR)
+    for i, pts in enumerate((((-0.8, 0.8), (0.8, -0.8)), ((-0.8, -0.8), (0.8, 0.8)))):
+        slab(f"Bar{i}", stroke(pts, 0.46), 0.36, 0.08, [red], bevel=0.08, loc=(0, -0.02 * i, 0))
+
+
+def icon_cast():
+    """A screen with amber cast waves in its corner."""
+    device(2.4, 1.7)
+    amber = amber_plastic()
+    c = (-1.0, -0.65)
+    sphere("Dot", 0.17, (c[0], -0.38, c[1]), [amber])
+    for i, r in enumerate((0.55, 0.95)):
+        band(f"Wave{i}", r, 0.2, 0, 90, 0.16, [amber], c=c, loc=(0, -0.4, 0))
+
+
+def icon_more():
+    s = steel()
+    for i, z in enumerate((-0.75, 0, 0.75)):
+        sphere(f"Dot{i}", 0.3, (0, 0, z), [s])
+
+
+def icon_menu():
+    s = steel()
+    for i, z in enumerate((-0.7, 0, 0.7)):
+        box(f"Bar{i}", (2.0, 0.32, 0.36), loc=(0, 0, z), mats=[s], bevel=0.14)
+
+
+def icon_add():
+    slab("Plus", plus(0.95, 0.27), 0.4, 0.06, [amber_plastic()], bevel=0.1)
+
+
+def icon_add_light():
+    """The plus on amber buttons, where an amber plus would disappear: glossy white."""
+    slab("Plus", plus(0.95, 0.27), 0.4, 0.06, [material("White", CHALK, rough=0.25, coat=1.0)], bevel=0.1)
+
+
+def icon_check():
+    slab("Check", stroke([(-0.85, 0.05), (-0.28, -0.55), (0.85, 0.6)], 0.42), 0.38, 0.06, [gloss("Green", GRASS)], bevel=0.09)
+
+
+def icon_play():
+    slab("Play", triangle(1.8), 0.42, 0.12, [amber_plastic()], bevel=0.1)
+
+
+def icon_drop_down():
+    turn(slab("Tri", triangle(1.6), 0.4, 0.12, [steel()], bevel=0.1), -90)
+
+
+def icon_update():
+    """A phone with an amber arrow coming down onto it."""
+    device(1.15, 2.0)
+    turn(slab("Arrow", arrow(1.25, 0.3, 0.9, 0.5), 0.2, 0.04, [amber_plastic()], bevel=0.05, loc=(0, -0.42, 0)), 90)
+
+
+def icon_refresh():
+    sky = gloss("Sky", SKY)
+    band("Loop", 0.8, 0.28, 60, 330, 0.34, [sky])
+    x, z = polar(0.8, 330)
+    turn(slab("Head", triangle(0.78), 0.34, 0.05, [sky], bevel=0.06, loc=(x, 0, z)), 60)
+
+
+def icon_hq():
+    box("Badge", (2.2, 0.36, 1.45), mats=[amber_plastic()], bevel=0.2)
+    text("HQ", 1.0, (0, -0.2, -0.02), [ink()])
+
+
+def icon_playlist(extra):
+    s = steel()
+    for i, (z, w) in enumerate(((0.75, 2.0), (0.15, 2.0), (-0.45, 1.15))):
+        box(f"Line{i}", (w, 0.3, 0.32), loc=(-1.0 + w / 2, 0, z), mats=[s], bevel=0.12)
+    if extra == "play":
+        slab("Play", triangle(0.95), 0.3, 0.06, [amber_plastic()], bevel=0.07, loc=(0.75, -0.1, -0.55))
+    else:
+        slab("Plus", plus(0.48, 0.14), 0.3, 0.04, [amber_plastic()], bevel=0.06, loc=(0.7, -0.1, -0.5))
+
+
+def icon_view_list():
+    sky, s = gloss("Sky", SKY), steel()
+    for i, z in enumerate((0.7, 0, -0.7)):
+        box(f"Dot{i}", (0.44, 0.36, 0.44), loc=(-0.8, 0, z), mats=[sky], bevel=0.1)
+        box(f"Bar{i}", (1.3, 0.3, 0.34), loc=(0.3, 0, z), mats=[s], bevel=0.12)
+
+
+def icon_eye(off=False):
+    slab("Rim", lens(1.12, 0.74), 0.2, 0.04, [steel()], bevel=0.05, loc=(0, 0.1, 0))
+    slab("White", lens(1.0, 0.6), 0.22, 0.04, [material("White", CHALK, rough=0.3, coat=1.0)], bevel=0.08)
+    coin("Iris", 0.42, 0.12, (0, -0.07, 0), [gloss("Iris", SKY)])
+    coin("Pupil", 0.2, 0.06, (0, -0.14, 0), [ink()])
+    sphere("Glint", 0.07, (0.12, -0.2, 0.12), [material("Glint", CHALK, rough=0.1, emit=CHALK, emit_strength=1.0)])
+    if off:
+        slab("Slash", stroke([(-0.95, 0.85), (0.95, -0.85)], 0.24), 0.16, 0.04, [gloss("Red", ON_AIR)], bevel=0.05, loc=(0, -0.32, 0))
+
+
+def icon_unfold():
+    s = steel()
+    slab("Up", stroke([(-0.75, 0.3), (0, 1.0), (0.75, 0.3)], 0.32), 0.34, 0.04, [s], bevel=0.07)
+    slab("Down", stroke([(-0.75, -0.3), (0, -1.0), (0.75, -0.3)], 0.32), 0.34, 0.04, [s], bevel=0.07)
+
+
+def icon_signal():
+    sky = gloss("Sky", SKY)
+    for i, h in enumerate((0.7, 1.25, 1.8)):
+        box(f"Bar{i}", (0.44, 0.36, h), loc=(-0.6 + 0.6 * i, 0, -0.9 + h / 2), mats=[sky], bevel=0.1)
+
+
+def icon_settings():
+    """A steel gear."""
+    outer, inner = [], []
+    for k in range(8):
+        for da, r in ((-17, 0.76), (-9, 1.0), (9, 1.0), (17, 0.76)):
+            outer.append(polar(r, k * 45 + da))
+            inner.append(polar(0.34, k * 45 + da))
+    ribbon("Gear", outer[::-1], inner[::-1], 0.38, [material("Gear", STEEL, rough=0.25, metal=0.4, coat=1.0)], bevel=0.05)
+
+
+def icon_qr():
+    box("Card", (2.0, 0.24, 2.0), mats=[material("Card", CHALK, rough=0.3, coat=1.0)], bevel=0.16)
+    dark = ink()
+    for i, (x, z) in enumerate(((-0.52, 0.52), (0.52, 0.52), (-0.52, -0.52))):
+        ribbon(f"Finder{i}", rounded_rect(0.66, 0.66, 0.1), rounded_rect(0.38, 0.38, 0.03), 0.08, [dark], bevel=0.02, loc=(x, -0.18, z))
+        box(f"Eye{i}", (0.2, 0.1, 0.2), loc=(x, -0.14, z), mats=[dark], bevel=0.03)
+    for i, (x, z) in enumerate(((0.15, 0.1), (0.4, -0.2), (0.7, -0.45), (0.15, -0.45), (0.7, -0.05), (0.4, 0.2), (-0.1, -0.15), (0.15, -0.75), (0.7, -0.75))):
+        box(f"Bit{i}", (0.2, 0.1, 0.2), loc=(x, -0.14, z), mats=[dark], bevel=0.03)
+
+
+def icon_pip():
+    device(2.4, 1.7)
+    box("Small", (1.0, 0.16, 0.7), loc=(0.5, -0.3, -0.35), mats=[amber_plastic()], bevel=0.08)
+
+
+def icon_phone_link():
+    device(1.05, 1.9, x=-0.45)
+    amber = amber_plastic()
+    for i, r in enumerate((0.85, 1.25)):
+        band(f"Wave{i}", r, 0.2, -38, 38, 0.24, [amber], c=(-0.45, 0))
+
+
+def icon_link():
+    """Two chain links, one sky blue and one amber."""
+    for i, (x, z, m) in enumerate(((-0.42, -0.42, gloss("Sky", SKY)), (0.42, 0.42, amber_plastic()))):
+        turn(ribbon(f"Link{i}", rounded_rect(1.8, 0.9, 0.45, 8), rounded_rect(1.3, 0.4, 0.2, 8), 0.3, [m], bevel=0.06,
+                    loc=(x, -0.04 * i, z)), 45)
+
+
+def icon_language():
+    """A sky-blue globe with white lines of latitude and longitude."""
+    sphere("Globe", 1.0, (0, 0, 0), [gloss("Sky", SKY, emit=0.1)])
+    chalk = material("Lines", CHALK, rough=0.3, coat=1.0)
+    torus("Equator", 1.0, 0.05, (0, 0, 0), [chalk])
+    for i, z in enumerate((-0.5, 0.5)):
+        torus(f"Lat{i}", math.sqrt(1 - z * z), 0.045, (0, 0, z), [chalk])
+    for i, yaw in enumerate((0, 50, -50)):
+        torus(f"Lon{i}", 1.0, 0.045, (0, 0, 0), [chalk], rot=(math.radians(90), 0, math.radians(yaw)))
+
+
+def icon_info():
+    coin("Coin", 1.0, 0.36, (0, 0, 0), [gloss("Sky", SKY)])
+    white = material("White", CHALK, rough=0.3, coat=1.0)
+    box("Stem", (0.28, 0.2, 0.8), loc=(0, -0.2, -0.2), mats=[white], bevel=0.1)
+    sphere("Dot", 0.18, (0, -0.2, 0.45), [white])
+
+
+def icon_history():
+    """A clock with a sky-blue arrow going back round it."""
+    coin("Face", 0.78, 0.2, (0, 0.05, 0), [material("Face", CHALK, rough=0.3, coat=1.0)])
+    sky = gloss("Sky", SKY)
+    band("Loop", 0.92, 0.2, 200, 520, 0.3, [sky], loc=(0, -0.1, 0))
+    x, z = polar(0.92, 160)
+    turn(slab("Head", triangle(0.62), 0.3, 0.04, [sky], bevel=0.05, loc=(x, -0.1, z)), 250)
+    dark = ink()
+    box("Hour", (0.12, 0.1, 0.46), loc=(0, -0.1, 0.2), mats=[dark], bevel=0.04)
+    hx, hz = polar(0.2, -30)
+    turn(box("Minute", (0.12, 0.1, 0.42), loc=(hx, -0.1, hz), mats=[dark], bevel=0.04), -120)
+    sphere("Hub", 0.09, (0, -0.15, 0), [dark])
+
+
+def icon_moon():
+    """The dark theme: a glossy yellow crescent and a small sky-blue sparkle."""
+    moon = coin("Moon", 1.0, 0.4, (0, 0, 0), [gloss("Moon", MOON, emit=0.15)])
+    moon.modifiers.remove(moon.modifiers["Bevel"])
+    cutter = coin("Cut", 0.8, 1.2, (0.5, 0, 0.34), [])
+    cutter.hide_render = True
+    cut = moon.modifiers.new("Cut", "BOOLEAN")
+    cut.operation = "DIFFERENCE"
+    cut.object = cutter
+    bevel = moon.modifiers.new("Bevel", "BEVEL")
+    bevel.width = 0.08
+    bevel.segments = 4
+    bevel.limit_method = "ANGLE"
+    slab("Sparkle", star(0.3, 0.09, points=4), 0.1, 0.0, [gloss("Sparkle", SKY)], bevel=0.03, loc=(0.72, -0.1, 0.62))
+
+
+def icon_bug():
+    """A ladybug."""
+    red, dark = gloss("Red", ON_AIR), ink()
+    body = sphere("Body", 1.0, (0, 0, -0.15), [red])
+    body.scale = (0.85, 0.5, 1.0)
+    head = sphere("Head", 0.45, (0, 0.1, 0.82), [dark])
+    head.scale = (1.0, 0.6, 0.75)
+    for i, (x, z, r) in enumerate(((-0.4, 0.15, 0.17), (0.4, 0.15, 0.17), (-0.38, -0.5, 0.15), (0.38, -0.5, 0.15), (0, -0.85, 0.12))):
+        y = -0.5 * math.sqrt(max(0.0, 1 - (x / 0.85) ** 2 - ((z + 0.15) / 1.0) ** 2))
+        spot = sphere(f"Spot{i}", r, (x, y + 0.02, z), [dark])
+        spot.scale = (1.0, 0.45, 1.0)
+    for side in (-1, 1):
+        for j, z in enumerate((0.25, -0.2, -0.65)):
+            cylinder(f"Leg{side}{j}", 0.06, 0.5, (side * 0.92, 0.15, z), [dark], rot=(0, math.radians(90 - side * 12 * (j - 1)), 0))
+        cylinder(f"Feeler{side}", 0.045, 0.5, (side * 0.28, 0.1, 1.25), [dark], rot=(0, math.radians(side * 30), 0))
+
+
+def icon_volume():
+    slab("Speaker", [(-1.0, 0.32), (-0.55, 0.32), (-0.05, 0.8), (-0.05, -0.8), (-0.55, -0.32), (-1.0, -0.32)], 0.4, 0.08,
+         [steel()], bevel=0.08)
+    amber = amber_plastic()
+    for i, r in enumerate((0.45, 0.85)):
+        band(f"Wave{i}", r, 0.18, -45, 45, 0.3, [amber], c=(-0.05, 0))
+
+
+ICONS = (
+    ("ic3d_star_off", icon_star_off),
+    ("ic3d_arrow_back", icon_arrow_back),
+    ("ic3d_chevron", icon_chevron),
+    ("ic3d_close", icon_close),
+    ("ic3d_search", build_empty_search),
+    ("ic3d_live_tv", build_logo),
+    ("ic3d_cast", icon_cast),
+    ("ic3d_more", icon_more),
+    ("ic3d_menu", icon_menu),
+    ("ic3d_add", icon_add),
+    ("ic3d_add_light", icon_add_light),
+    ("ic3d_check", icon_check),
+    ("ic3d_play", icon_play),
+    ("ic3d_drop_down", icon_drop_down),
+    ("ic3d_update", icon_update),
+    ("ic3d_refresh", icon_refresh),
+    ("ic3d_hq", icon_hq),
+    ("ic3d_playlist_play", lambda: icon_playlist("play")),
+    ("ic3d_playlist_add", lambda: icon_playlist("add")),
+    ("ic3d_view_list", icon_view_list),
+    ("ic3d_eye", icon_eye),
+    ("ic3d_eye_off", lambda: icon_eye(off=True)),
+    ("ic3d_unfold", icon_unfold),
+    ("ic3d_signal", icon_signal),
+    ("ic3d_settings", icon_settings),
+    ("ic3d_qr", icon_qr),
+    ("ic3d_pip", icon_pip),
+    ("ic3d_phone_link", icon_phone_link),
+    ("ic3d_link", icon_link),
+    ("ic3d_language", icon_language),
+    ("ic3d_info", icon_info),
+    ("ic3d_history", icon_history),
+    ("ic3d_moon", icon_moon),
+    ("ic3d_bug", icon_bug),
+    ("ic3d_volume", icon_volume),
+)
+
+
 # ---------- run ----------
 
 DENSITIES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
@@ -463,3 +875,19 @@ if not ONLY or "empty" in ONLY:
         cam = camera(view)
         frame(cam, 0.88, aspect)
         render(os.path.join(RES, "drawable-xxxhdpi", f"{name}.png"), 384 * aspect, 384)
+
+if not ONLY or "icons" in ONLY:
+    # 192 px = 48 dp at xxxhdpi: sharp at every size the app draws them (16 to 48 dp). "-- icons ic3d_cast ..." renders
+    # only the ones named.
+    wanted = [a for a in ONLY if a.startswith("ic3d_")]
+    for name, build in ICONS:
+        if wanted and name not in wanted:
+            continue
+        reset()
+        bpy.context.scene.cycles.samples = 64
+        build()
+        studio()
+        cam = camera((-0.22, -1.0, 0.24))
+        frame(cam, 0.9)
+        # The update screen draws its icon 64 dp: 256 px
+        render(os.path.join(RES, "drawable-xxxhdpi", f"{name}.png"), 256 if name == "ic3d_update" else 192)

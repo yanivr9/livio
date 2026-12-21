@@ -1,7 +1,5 @@
 package com.streamdesk.app
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +26,7 @@ class SettingsRowTest {
         compose.setContent {
             StreamDeskTheme {
                 var on by remember { mutableStateOf(true) }
-                DrawerRow(Icons.Default.Info, "CH buttons", { on = !on; flips++ }, selected = true) { DrawerSwitch(on) { on = it; flips++ } }
+                DrawerRow(R.drawable.ic3d_info, "CH buttons", { on = !on; flips++ }, selected = true) { DrawerSwitch(on) { on = it; flips++ } }
             }
         }
         compose.onNodeWithText("CH buttons").performClick(); compose.waitForIdle()

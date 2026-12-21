@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -223,12 +221,7 @@ fun ChannelTile(
             }
         }
         if (channel.favorite) {
-            Icon(
-                Icons.Default.Star,
-                contentDescription = "Favorite",
-                tint = Amber,
-                modifier = Modifier.align(Alignment.TopEnd).size(22.dp),
-            )
+            Icon3d(R.drawable.tab_favorites, contentDescription = "Favorite", modifier = Modifier.align(Alignment.TopEnd), size = 22.dp)
         }
         DropdownMenu(menu, onDismissRequest = { menu = false }) {
             if (onGuide != null) AppMenuItem(text = { Text("TV guide") }, onClick = { menu = false; onGuide() })

@@ -1,6 +1,6 @@
 {
-  "versionCode": 128,
-  "versionName": "4.07",
+  "versionCode": 130,
+  "versionName": "4.09",
   "apk": "StreamDesk.apk",
-  "notes": "New 3D look: app icon, tab icons, pictures on empty lists and on the stream error card"
+  "notes": "A new look: a warm studio glow behind the channels, and every icon in 3D"
 }

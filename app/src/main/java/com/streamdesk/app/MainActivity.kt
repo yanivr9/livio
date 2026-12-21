@@ -27,9 +27,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -42,9 +39,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -52,8 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Checkbox
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.onSizeChanged
@@ -112,8 +104,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -123,24 +113,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.UnfoldMore
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.SignalCellularAlt
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.PhonelinkRing
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.ModalDrawerSheet
@@ -149,16 +124,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -189,6 +155,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -576,7 +543,7 @@ private fun HomeScreen(
     // Something went wrong since the last look: say so, with the way to send it
     LaunchedEffect(Unit) {
         val n = Problems.unseen(context)
-        if (n == 0 || crashReport != null) return@LaunchedEffect
+        if (!Problems.OFFER_REPORTS || n == 0 || crashReport != null) return@LaunchedEffect
         delay(STARTUP_QUIET_MS)
         val what = if (n == 1) "a problem" else "$n problems"
         if (context.isTelevision()) {
@@ -831,12 +798,14 @@ private fun HomeScreen(
                                 AppMenuItem(text = { Text(t("Continue from TV")) }, onClick = {
                                     moreMenu = false; dialog = HomeDialog.PickTv(TvJob.TakeOver)
                                 })
-                                AppMenuItem(text = { Text(t("Send problem report")) }, onClick = {
-                                    moreMenu = false; dialog = HomeDialog.Report(Problems.report(context))
-                                })
-                                AppMenuItem(text = { Text(t("Problems from TV")) }, onClick = {
-                                    moreMenu = false; dialog = HomeDialog.PickTv(TvJob.Logs)
-                                })
+                                if (Problems.OFFER_REPORTS) {
+                                    AppMenuItem(text = { Text(t("Send problem report")) }, onClick = {
+                                        moreMenu = false; dialog = HomeDialog.Report(Problems.report(context))
+                                    })
+                                    AppMenuItem(text = { Text(t("Problems from TV")) }, onClick = {
+                                        moreMenu = false; dialog = HomeDialog.PickTv(TvJob.Logs)
+                                    })
+                                }
                             }
                             if (LocalIsTv.current) {
                                 AppMenuItem(text = { Text("Open on last channel: " + if (openLast) "On" else "Off") }, onClick = {
@@ -877,33 +846,33 @@ private fun HomeScreen(
     val topActions: @Composable RowScope.() -> Unit = {
                     if (LocalIsTv.current) {
                         IconButton(onClick = { dialog = HomeDialog.LinkPhone }, modifier = Modifier.tvFocusRing()) {
-                            Icon(Icons.Default.Cast, contentDescription = "Link a phone")
+                            Icon3d(R.drawable.ic3d_cast, contentDescription = "Link a phone")
                         }
                     }
                     if (!LocalIsTv.current) {
                         GlassButton(onClick = { searchOpen = true }) {
-                            Icon(Icons.Default.Search, contentDescription = t("Search channels"), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+                            Icon3d(R.drawable.ic3d_search, contentDescription = t("Search channels"), size = 22.dp)
                         }
                     }
                     // List or grid: the icon shows the view a tap switches to. Categories are always a list, so the
                     // button only shows over channels.
                     if (!LocalIsTv.current && catList == null) {
                         IconButton(onClick = { phoneGrid = !phoneGrid; PhoneView.setGrid(context, phoneGrid) }) {
-                            if (phoneGrid) Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = t("Show as list"), tint = Amber)
-                            else Icon(Icons.Default.GridView, contentDescription = t("Show as grid"), tint = Amber)
+                            if (phoneGrid) Icon3d(R.drawable.ic3d_view_list, contentDescription = t("Show as list"))
+                            else Icon3d(R.drawable.tab_all, contentDescription = t("Show as grid"))
                         }
                     }
                     // On a phone, adding channels is the floating "Add playlist" button at the bottom
                     if (LocalIsTv.current) {
                         Box {
                             IconButton(onClick = { dialog = HomeDialog.AddPlaylist() }, modifier = Modifier.tvFocusRing()) {
-                                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = t("Add channels"))
+                                Icon3d(R.drawable.ic3d_playlist_add, contentDescription = t("Add channels"))
                             }
                         }
                     }
                     if (LocalIsTv.current) Box {
                         IconButton(onClick = { moreMenu = true }, modifier = Modifier.tvFocusRing()) {
-                            Icon(Icons.Default.MoreVert, contentDescription = t("More options"))
+                            Icon3d(R.drawable.ic3d_more, contentDescription = t("More options"))
                         }
                         // On a TV the remote moves through a menu next to the button; on a phone the long list slides up
                         // from the bottom instead, so it never covers the top of the app
@@ -1019,9 +988,15 @@ private fun HomeScreen(
     val mainAccount = sources.firstOrNull { it.enabled } ?: sources.firstOrNull()
     val appVersion = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
     val homeScaffold: @Composable () -> Unit = {
+        // The Studio glow sits behind the whole home screen; the scaffold and its top bars are see-through so it shows
+        val clearBar = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
         Scaffold(
+            modifier = Modifier.studioGlow(),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,   // a clear scaffold can't pick its text colour itself
             topBar = {
                 if (!isTv && searchOpen) TopAppBar(
+                    colors = clearBar,
                     title = {
                         GlassSearchField(
                             value = query,
@@ -1033,8 +1008,9 @@ private fun HomeScreen(
                         LaunchedEffect(Unit) { searchFocus.requestFocus() }
                     },
                 ) else if (!isTv) TopAppBar(
+                    colors = clearBar,
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon(Icons.Default.Menu, contentDescription = t("Menu")) }
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon3d(R.drawable.ic3d_menu, contentDescription = t("Menu")) }
                     },
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1066,7 +1042,7 @@ private fun HomeScreen(
                         onClick = { dialog = HomeDialog.AddPlaylist() },
                         containerColor = Amber,
                         contentColor = FocusInk,
-                    ) { Icon(Icons.Default.Add, contentDescription = t("Add playlist")) }
+                    ) { Icon3d(R.drawable.ic3d_add_light, contentDescription = t("Add playlist")) }
                 }
             },
         ) { padding ->
@@ -1144,7 +1120,7 @@ private fun HomeScreen(
                             modifier = Modifier.weight(1f),
                             requesters = tabRequesters,
                         )
-                        IconButton(onClick = { dialog = HomeDialog.Search }, modifier = Modifier.tvFocusRing()) { Icon(Icons.Default.Search, contentDescription = t("Search channels")) }
+                        IconButton(onClick = { dialog = HomeDialog.Search }, modifier = Modifier.tvFocusRing()) { Icon3d(R.drawable.ic3d_search, contentDescription = t("Search channels")) }
                         topActions()
                     }
                 }
@@ -1168,12 +1144,12 @@ private fun HomeScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { submitUrl() }),
                             trailingIcon = if (url.isNotEmpty()) {
-                                { IconButton(onClick = { url = "" }) { Icon(Icons.Default.Close, contentDescription = t("Clear")) } }
+                                { IconButton(onClick = { url = "" }) { Icon3d(R.drawable.ic3d_close, contentDescription = t("Clear")) } }
                             } else null,
                         )
                         FilledIconButton(onClick = ::submitUrl, enabled = !checkingLink, modifier = Modifier.size(52.dp)) {
                             if (checkingLink) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.PlayArrow, contentDescription = t("Open"))
+                            else Icon3d(R.drawable.ic3d_play, contentDescription = t("Open"))
                         }
                     }
                     FormatPicker(format, onPick = { format = it }, modifier = Modifier.padding(horizontal = 8.dp))
@@ -1182,7 +1158,7 @@ private fun HomeScreen(
                 if (!isTv && section == Section.Playlists) {
                     // ☰ → My playlists: a title with a way back to the channels instead of the tabs
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { section = Section.Sport }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back to the channels")) }
+                        IconButton(onClick = { section = Section.Sport }) { Icon3d(R.drawable.ic3d_arrow_back, contentDescription = t("Back to the channels")) }
                         Text(t("My playlists"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1203,7 +1179,7 @@ private fun HomeScreen(
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (!isTv) IconButton(onClick = { if (peek != null) peek = null else if (group != null) group = null else country = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back to the categories"))
+                            Icon3d(R.drawable.ic3d_arrow_back, contentDescription = t("Back to the categories"))
                         }
                         else Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -1220,8 +1196,8 @@ private fun HomeScreen(
                         )
                         else if (current != null && current.key != Category.ALL && current.key.isNotBlank()) {
                             IconButton(onClick = { toggleCategory(current) }) {
-                                if (current.favorite) Icon(Icons.Default.Star, contentDescription = t("Remove category from favorites"), tint = Amber)
-                                else Icon(Icons.Outlined.StarBorder, contentDescription = t("Add category to favorites"))
+                                if (current.favorite) Icon3d(R.drawable.tab_favorites, contentDescription = t("Remove category from favorites"))
+                                else Icon3d(R.drawable.ic3d_star_off, contentDescription = t("Add category to favorites"))
                             }
                         }
                     }
@@ -1291,7 +1267,7 @@ private fun HomeScreen(
                                 selected = true,
                                 onClick = { query = "" },
                                 label = { Text("Search: $query", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp)) },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = t("Clear search"), modifier = Modifier.size(16.dp)) },
+                                trailingIcon = { Icon3d(R.drawable.ic3d_close, contentDescription = t("Clear search"), size = 16.dp) },
                             )
                         }
                         if (showSourceChip) item {
@@ -1299,7 +1275,7 @@ private fun HomeScreen(
                                 selected = true,
                                 onClick = { sourceFilter = null; group = null },
                                 label = { Text(filterName.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
-                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Show all channels", modifier = Modifier.size(16.dp)) },
+                                trailingIcon = { Icon3d(R.drawable.ic3d_close, contentDescription = "Show all channels", size = 16.dp) },
                             )
                         }
                         if (groups.isNotEmpty()) {
@@ -1565,16 +1541,16 @@ private fun HomeScreen(
                 ) {
                     fun go(s: Section) { closeDrawer(); section = s; sourceFilter = null; group = null }
                     DrawerSection(t("Channels"), divider = false)
-                    DrawerRow(Icons.Default.LiveTv, t("All channels"), { go(Section.All) }, section == Section.All) { DrawerCount(channels.size) }
-                    DrawerRow(Icons.Default.SportsSoccer, t("Sport"), { go(Section.Sport) }, section == Section.Sport) { DrawerCount(sportPicked.size) }
-                    DrawerRow(Icons.Default.Tv, t("Israeli TV"), { go(Section.Israel) }, section == Section.Israel) { DrawerCount(israelPicked.size) }
-                    DrawerRow(Icons.Default.Star, t("Favorites"), { go(Section.Favorites) }, section == Section.Favorites) { DrawerCount(channels.count { it.favorite }) }
-                    DrawerRow(Icons.AutoMirrored.Filled.PlaylistPlay, t("My playlists"), { go(Section.Playlists) }, section == Section.Playlists)
+                    DrawerRow(R.drawable.ic3d_live_tv, t("All channels"), { go(Section.All) }, section == Section.All) { DrawerCount(channels.size) }
+                    DrawerRow(R.drawable.tab_sport, t("Sport"), { go(Section.Sport) }, section == Section.Sport) { DrawerCount(sportPicked.size) }
+                    DrawerRow(R.drawable.tab_tv, t("Israeli TV"), { go(Section.Israel) }, section == Section.Israel) { DrawerCount(israelPicked.size) }
+                    DrawerRow(R.drawable.tab_favorites, t("Favorites"), { go(Section.Favorites) }, section == Section.Favorites) { DrawerCount(channels.count { it.favorite }) }
+                    DrawerRow(R.drawable.ic3d_playlist_play, t("My playlists"), { go(Section.Playlists) }, section == Section.Playlists)
 
                     DrawerSection(t("Account & sharing"))
-                    DrawerRow(Icons.Default.Add, t("Add playlist"), { closeDrawer(); dialog = HomeDialog.AddPlaylist() })
-                    if (sources.isNotEmpty()) DrawerRow(Icons.Default.Refresh, t("Update all playlists"), { closeDrawer(); sources.forEach { loadPlaylist(it.url) } })
-                    DrawerRow(Icons.Default.QrCode2, t("Share account with QR code"), {
+                    DrawerRow(R.drawable.ic3d_add, t("Add playlist"), { closeDrawer(); dialog = HomeDialog.AddPlaylist() })
+                    if (sources.isNotEmpty()) DrawerRow(R.drawable.ic3d_refresh, t("Update all playlists"), { closeDrawer(); sources.forEach { loadPlaylist(it.url) } })
+                    DrawerRow(R.drawable.ic3d_qr, t("Share account with QR code"), {
                         closeDrawer()
                         when (xtreamSources.size) {
                             0 -> notify(t("Sign in to an account first (+ Add playlist → Login)."))
@@ -1582,7 +1558,7 @@ private fun HomeScreen(
                             else -> { section = Section.Playlists; notify(t("Tap ⋮ next to the account → Share with QR code.")) }
                         }
                     })
-                    DrawerRow(Icons.Default.Cast, t("Send login to TV"), {
+                    DrawerRow(R.drawable.ic3d_cast, t("Send login to TV"), {
                         closeDrawer()
                         when (xtreamSources.size) {
                             0 -> notify(t("Sign in to an account first (+ Add playlist → Login)."))
@@ -1590,13 +1566,13 @@ private fun HomeScreen(
                             else -> { section = Section.Playlists; notify(t("Tap ⋮ next to the account → Send login to TV.")) }
                         }
                     })
-                    DrawerRow(Icons.Default.PhonelinkRing, t("Continue from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.TakeOver) })
+                    DrawerRow(R.drawable.ic3d_phone_link, t("Continue from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.TakeOver) })
 
                     DrawerSection(t("Settings"))
-                    DrawerRow(Icons.Default.Settings, t("Settings"), { closeDrawer(); dialog = HomeDialog.Settings })
+                    DrawerRow(R.drawable.ic3d_settings, t("Settings"), { closeDrawer(); dialog = HomeDialog.Settings })
 
                     DrawerSection(t("Help"))
-                    DrawerRow(Icons.Default.SystemUpdate, t("Check for updates"), {
+                    DrawerRow(R.drawable.ic3d_update, t("Check for updates"), {
                         closeDrawer()
                         scope.launch {
                             try {
@@ -1609,9 +1585,11 @@ private fun HomeScreen(
                             }
                         }
                     })
-                    DrawerRow(Icons.Default.BugReport, t("Send problem report"), { closeDrawer(); dialog = HomeDialog.Report(Problems.report(context)) })
-                    DrawerRow(Icons.Default.Tv, t("Problems from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.Logs) })
-                    DrawerRow(Icons.Default.Info, t("About"), { closeDrawer(); dialog = HomeDialog.About })
+                    if (Problems.OFFER_REPORTS) {
+                        DrawerRow(R.drawable.ic3d_bug, t("Send problem report"), { closeDrawer(); dialog = HomeDialog.Report(Problems.report(context)) })
+                        DrawerRow(R.drawable.tab_tv, t("Problems from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.Logs) })
+                    }
+                    DrawerRow(R.drawable.ic3d_info, t("About"), { closeDrawer(); dialog = HomeDialog.About })
                 }
             }
         },
@@ -1649,12 +1627,12 @@ private fun HomeScreen(
         )
         HomeDialog.Settings -> SettingsScreen(version = appVersion, onDismiss = { dialog = null }) {
                       DrawerSection(t("Look"), divider = false)
-                      DrawerRow(Icons.Default.DarkMode, t("Theme"), {
+                      DrawerRow(R.drawable.ic3d_moon, t("Theme"), {
                           ThemePrefs.set(context, ThemeMode.entries[(ThemePrefs.mode.ordinal + 1) % ThemeMode.entries.size])
                       }) {
                           DrawerSegments(listOf(t("Phone"), t("Dark"), t("Light")), ThemePrefs.mode.ordinal) { ThemePrefs.set(context, ThemeMode.entries[it]) }
                       }
-                      DrawerRow(Icons.Default.Language, t("Language"), {
+                      DrawerRow(R.drawable.ic3d_language, t("Language"), {
                           val wasHebrew = Lang.hebrew
                           Lang.set(context, LangMode.entries[(Lang.mode.ordinal + 1) % LangMode.entries.size])
                           if (Lang.hebrew != wasHebrew) { reopenSettings = true; (context as? android.app.Activity)?.recreate() }
@@ -1667,35 +1645,35 @@ private fun HomeScreen(
                           }
                       }
                       DrawerSection(t("Video"))
-                      DrawerRow(Icons.Default.HighQuality, t("Video quality"), {
+                      DrawerRow(R.drawable.ic3d_hq, t("Video quality"), {
                           deviceQuality = if (deviceQuality == QualityCap.Best) QualityCap.FullHd else QualityCap.Best; DeviceQuality.set(context, deviceQuality)
                       }) {
                           DrawerSegments(listOf("Full HD", "4K"), if (deviceQuality == QualityCap.Best) 1 else 0) {
                               deviceQuality = if (it == 1) QualityCap.Best else QualityCap.FullHd; DeviceQuality.set(context, deviceQuality)
                           }
                       }
-                      DrawerRow(Icons.Default.SignalCellularAlt, t("Lower quality on mobile data"), {
+                      DrawerRow(R.drawable.ic3d_signal, t("Lower quality on mobile data"), {
                           saveMobileData = !saveMobileData; DeviceQuality.setSaveData(context, saveMobileData)
                       }) { DrawerSwitch(saveMobileData) { saveMobileData = it; DeviceQuality.setSaveData(context, it) } }
                       DrawerSection(t("Player"))
-                      DrawerRow(Icons.Default.PictureInPictureAlt, t("Small window when leaving"), { pipOnLeave = !pipOnLeave; PlayerPrefs.setPipOnLeave(context, pipOnLeave) }) {
+                      DrawerRow(R.drawable.ic3d_pip, t("Small window when leaving"), { pipOnLeave = !pipOnLeave; PlayerPrefs.setPipOnLeave(context, pipOnLeave) }) {
                           DrawerSwitch(pipOnLeave) { pipOnLeave = it; PlayerPrefs.setPipOnLeave(context, it) }
                       }
-                      DrawerRow(Icons.Default.UnfoldMore, t("CH + / − buttons on the picture"), { channelButtons = !channelButtons; PlayerPrefs.setChannelButtons(context, channelButtons) }) {
+                      DrawerRow(R.drawable.ic3d_unfold, t("CH + / − buttons on the picture"), { channelButtons = !channelButtons; PlayerPrefs.setChannelButtons(context, channelButtons) }) {
                           DrawerSwitch(channelButtons) { channelButtons = it; PlayerPrefs.setChannelButtons(context, it) }
                       }
-                      DrawerRow(Icons.AutoMirrored.Filled.VolumeUp, t("Sound with screen off"), { backgroundSound = !backgroundSound; BackgroundAudio.setEnabled(context, backgroundSound) }) {
+                      DrawerRow(R.drawable.ic3d_volume, t("Sound with screen off"), { backgroundSound = !backgroundSound; BackgroundAudio.setEnabled(context, backgroundSound) }) {
                           DrawerSwitch(backgroundSound) { backgroundSound = it; BackgroundAudio.setEnabled(context, it) }
                       }
                       DrawerSection(t("Home screen"))
-                      DrawerRow(Icons.Default.GridView, t("View"), { phoneGrid = !phoneGrid; PhoneView.setGrid(context, phoneGrid) }) {
+                      DrawerRow(R.drawable.tab_all, t("View"), { phoneGrid = !phoneGrid; PhoneView.setGrid(context, phoneGrid) }) {
                           DrawerSegments(listOf(t("List"), t("Grid")), if (phoneGrid) 1 else 0) { phoneGrid = it == 1; PhoneView.setGrid(context, phoneGrid) }
                       }
-                      DrawerRow(Icons.Default.History, t("Open on last channel"), { openLast = !openLast; Resume.setEnabled(context, openLast) }) {
+                      DrawerRow(R.drawable.ic3d_history, t("Open on last channel"), { openLast = !openLast; Resume.setEnabled(context, openLast) }) {
                           DrawerSwitch(openLast) { openLast = it; Resume.setEnabled(context, it) }
                       }
                       if (sources.isNotEmpty()) DrawerSection(t("Links"))
-                      if (sources.isNotEmpty()) DrawerRow(Icons.Default.Link, if (linkBarOpen) t("Hide the link bar") else t("Open a stream link"), { dialog = null; linkBarOpen = !linkBarOpen })
+                      if (sources.isNotEmpty()) DrawerRow(R.drawable.ic3d_link, if (linkBarOpen) t("Hide the link bar") else t("Open a stream link"), { dialog = null; linkBarOpen = !linkBarOpen })
 
         }
         HomeDialog.PickAccount -> AlertDialog(
@@ -1918,7 +1896,7 @@ private fun PlaylistsPane(
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             Button(onClick = onAdd, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Icon(Icons.Default.Add, contentDescription = null)
+                Icon3d(R.drawable.ic3d_add_light, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(t("Add channels"))
             }
@@ -1933,7 +1911,7 @@ private fun PlaylistsPane(
         }
         items(pending, key = { "loading:$it" }) { link ->
             ListItem(
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 headlineContent = { Text(progress[link] ?: "Loading…") },
                 supportingContent = { MonoLine(link) },
                 trailingContent = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) },
@@ -1944,7 +1922,7 @@ private fun PlaylistsPane(
             var menu by remember { mutableStateOf(false) }
             ListItem(
                 modifier = Modifier.clickable { onShow(s) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 // The round selector: the playlist whose channels show. Choosing one turns the others off.
                 leadingContent = if (sources.size > 1) {
                     {
@@ -1987,10 +1965,10 @@ private fun PlaylistsPane(
                         if (s.url in loading) {
                             CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
                         } else {
-                            IconButton(onClick = { onRefresh(s) }) { Icon(Icons.Default.Refresh, contentDescription = t("Update playlist")) }
+                            IconButton(onClick = { onRefresh(s) }) { Icon3d(R.drawable.ic3d_refresh, contentDescription = t("Update playlist")) }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = t("Playlist options")) }
+                            IconButton(onClick = { menu = true }) { Icon3d(R.drawable.ic3d_more, contentDescription = t("Playlist options")) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
                                 AppMenuItem(text = { Text(t("Show channels")) }, onClick = { menu = false; onShow(s) })
                                 AppMenuItem(text = { Text(if (s.xtream != null) t("Edit login") else t("Rename")) }, onClick = { menu = false; onRename(s) })
@@ -2133,7 +2111,7 @@ private fun FormatPicker(format: StreamFormat, onPick: (StreamFormat) -> Unit, m
     Box(modifier) {
         TextButton(onClick = { open = true }) {
             Text("Format: ${format.label}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon3d(R.drawable.ic3d_drop_down, contentDescription = null)
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             StreamFormat.entries.forEach { f ->
@@ -2166,7 +2144,7 @@ private fun ChannelRow(
     ListItem(
         modifier = modifier.onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(
-            containerColor = if (lit) Color.White else MaterialTheme.colorScheme.background,
+            containerColor = if (lit) Color.White else Color.Transparent,
             headlineColor = if (lit) FocusInk else MaterialTheme.colorScheme.onSurface,
             supportingColor = if (lit) FocusInkSoft else MaterialTheme.colorScheme.onSurfaceVariant,
             trailingIconColor = if (lit) FocusInkSoft else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2206,11 +2184,11 @@ private fun ChannelRow(
         trailingContent = {
             Row {
                 IconButton(onClick = onToggleFavorite) {
-                    if (channel.favorite) Icon(Icons.Default.Star, contentDescription = t("Remove from favorites"), tint = if (lit) FocusAmberDark else Amber)
-                    else Icon(Icons.Outlined.StarBorder, contentDescription = t("Add to favorites"))
+                    if (channel.favorite) Icon3d(R.drawable.tab_favorites, contentDescription = t("Remove from favorites"))
+                    else Icon3d(R.drawable.ic3d_star_off, contentDescription = t("Add to favorites"))
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = t("Channel options")) }
+                    IconButton(onClick = { menu = true }) { Icon3d(R.drawable.ic3d_more, contentDescription = t("Channel options")) }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         if (saved) AppMenuItem(text = { Text(t("Rename")) }, onClick = { menu = false; onRename() })
                         else AppMenuItem(text = { Text(t("Save to channels")) }, onClick = { menu = false; onSave() })
@@ -2393,12 +2371,12 @@ private fun LoginEditor(
             topBar = {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) }
+                        IconButton(onClick = onDismiss) { Icon3d(R.drawable.ic3d_arrow_back, contentDescription = t("Back")) }
                     },
                     title = { Text(if (source == null) "New login" else "Editing") },
                     actions = {
                         IconButton(onClick = ::save, enabled = valid) {
-                            Icon(Icons.Default.Check, contentDescription = t("Save"), tint = if (valid) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon3d(R.drawable.ic3d_check, contentDescription = t("Save"), dim = !valid)
                         }
                     },
                 )
@@ -2427,8 +2405,8 @@ private fun LoginEditor(
                         hidden = !showPassword,
                         trailing = {
                             IconButton(onClick = { showPassword = !showPassword }) {
-                                Icon(
-                                    if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                Icon3d(
+                                    if (showPassword) R.drawable.ic3d_eye_off else R.drawable.ic3d_eye,
                                     contentDescription = if (showPassword) "Hide password" else "Show password",
                                 )
                             }
@@ -2466,7 +2444,7 @@ private fun LoginEditor(
                                 UPDATE_CHOICES.firstOrNull { it.first == updateHours }?.second ?: "Everyday",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon3d(R.drawable.ic3d_chevron, contentDescription = null)
                         }
                         DropdownMenu(updateMenu, onDismissRequest = { updateMenu = false }) {
                             UPDATE_CHOICES.forEach { (hours, label) ->
@@ -2609,7 +2587,7 @@ private fun LogsScreen(onDismiss: () -> Unit, onCopy: (String) -> Unit) {
             topBar = {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back")) }
+                        IconButton(onClick = onDismiss) { Icon3d(R.drawable.ic3d_arrow_back, contentDescription = t("Back")) }
                     },
                     title = { Text("Logs") },
                     actions = {
@@ -2709,13 +2687,13 @@ private fun updatedAgo(at: Long): String {
     }
 }
 
-/** The tab's 3D picture on the phone's tab bar (rendered by design/blender/render_assets.py), or null for the plain icon. */
+/** The tab's 3D picture on the phone's tab bar (rendered by design/blender/render_assets.py). */
 private fun Section.art(): Int? = when (this) {
     Section.Sport -> R.drawable.tab_sport
     Section.Israel -> R.drawable.tab_tv
     Section.Favorites -> R.drawable.tab_favorites
     Section.All -> R.drawable.tab_all
-    Section.Playlists -> null
+    Section.Playlists -> R.drawable.ic3d_playlist_play
 }
 
 /** The bottom bar's icon for each tab. */

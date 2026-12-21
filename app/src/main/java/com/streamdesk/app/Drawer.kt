@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 /** The phone's side menu (☰): the app and account at the top, then channels, sharing, settings and help. */
 @Composable
@@ -87,7 +86,7 @@ fun DrawerSection(title: String, divider: Boolean = true) {
 /** One line of the menu: icon, label, and on the right a count, a switch or a small control. */
 @Composable
 fun DrawerRow(
-    icon: ImageVector,
+    @androidx.annotation.DrawableRes icon: Int,
     label: String,
     onClick: () -> Unit,
     selected: Boolean = false,
@@ -106,7 +105,7 @@ fun DrawerRow(
             .padding(start = 22.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = if (selected) Amber else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Icon3d(icon, contentDescription = null, size = 22.dp)
         Spacer(Modifier.width(16.dp))
         Text(
             label,
@@ -172,7 +171,7 @@ fun SettingsScreen(version: String, onDismiss: () -> Unit, content: @Composable 
                 androidx.compose.material3.TopAppBar(
                     navigationIcon = {
                         androidx.compose.material3.IconButton(onClick = onDismiss) {
-                            Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Back"))
+                            Icon3d(R.drawable.ic3d_arrow_back, contentDescription = t("Back"))
                         }
                     },
                     title = { Text(t("Settings")) },

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,7 +105,7 @@ fun ChannelGuideDialog(channel: Channel, login: XtreamLogin, onPlay: () -> Unit,
                     ChannelLogo(channel, Modifier.size(width = 56.dp, height = 38.dp))
                     Spacer(Modifier.width(12.dp))
                     Text("${channel.displayName()} · Guide", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    IconButton(onClick = onDismiss) { Icon3d(R.drawable.ic3d_close, contentDescription = "Close") }
                 }
                 val list = programs
                 when {

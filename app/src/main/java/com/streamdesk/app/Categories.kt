@@ -16,10 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -177,11 +173,11 @@ fun CategoryRow(category: Category, onClick: () -> Unit, onToggleFavorite: () ->
         }
         if (category.canStar) {
             IconButton(onClick = onToggleFavorite) {
-                if (category.favorite) Icon(Icons.Default.Star, contentDescription = t("Remove category from favorites"), tint = Amber)
-                else Icon(Icons.Outlined.StarBorder, contentDescription = t("Add category to favorites"))
+                if (category.favorite) Icon3d(R.drawable.tab_favorites, contentDescription = t("Remove category from favorites"))
+                else Icon3d(R.drawable.ic3d_star_off, contentDescription = t("Add category to favorites"))
             }
         }
-        if (category.kind != CategoryKind.Remote) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (category.kind != CategoryKind.Remote) Icon3d(R.drawable.ic3d_chevron, contentDescription = null)
     }
 }
 
@@ -206,7 +202,7 @@ fun CategoryTile(category: Category, selected: Boolean, onClick: () -> Unit, mod
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(category.icon, fontSize = 26.sp)
                 Spacer(Modifier.weight(1f))
-                if (category.favorite) Icon(Icons.Default.Star, contentDescription = t("Favorite category"), tint = Amber)
+                if (category.favorite) Icon3d(R.drawable.tab_favorites, contentDescription = t("Favorite category"))
                 if (category.kind == CategoryKind.Remote) Text("☁", color = Color(0xFF7AB8FF), fontSize = 20.sp)
             }
             Column {
