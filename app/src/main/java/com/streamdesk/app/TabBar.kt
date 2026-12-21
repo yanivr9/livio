@@ -3,6 +3,7 @@ package com.streamdesk.app
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,7 +36,10 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,8 +62,11 @@ import kotlin.math.roundToInt
 /** How long a finger stays still on the tab bar before it counts as sliding (a quicker tap just opens the tab). */
 internal const val SLIDE_AFTER_MS = 150L
 
-/** One tab of [SlideTabBar]. */
-data class SlideTab(val label: String, val icon: ImageVector)
+/** One tab of [SlideTabBar]: [art] is its 3D picture (a drawable rendered in Blender), drawn instead of [icon]. */
+data class SlideTab(val label: String, val icon: ImageVector, @param:androidx.annotation.DrawableRes val art: Int? = null)
+
+/** Draws the tabs that aren't open in grey, so the open tab's colours stand out. */
+private val GreyArt = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /**
  * The phone's tab bar, which a finger can slide along: the highlight follows the finger, the name of the tab under
@@ -194,7 +201,19 @@ fun SlideTabBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.padding(top = 12.dp).height(32.dp), contentAlignment = Alignment.Center) {
-                                Icon(tab.icon, contentDescription = null, tint = if (on) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (tab.art != null) {
+                                    // The open tab's picture in colour and a little bigger; the others grey and faded
+                                    val grow by animateFloatAsState(if (on) 1.15f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tab art size")
+                                    Image(
+                                        painterResource(tab.art),
+                                        contentDescription = null,
+                                        colorFilter = if (on) null else GreyArt,
+                                        alpha = if (on) 1f else 0.6f,
+                                        modifier = Modifier.size(28.dp).graphicsLayer { scaleX = grow; scaleY = grow },
+                                    )
+                                } else {
+                                    Icon(tab.icon, contentDescription = null, tint = if (on) Amber else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             Text(
                                 tab.label,
