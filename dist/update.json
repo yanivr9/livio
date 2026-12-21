@@ -1,6 +1,6 @@
 {
-  "versionCode": 127,
-  "versionName": "4.06",
+  "versionCode": 128,
+  "versionName": "4.07",
   "apk": "StreamDesk.apk",
-  "notes": "Quick taps on the tabs just open them; My categories counts only its own rows; no grid button over categories"
+  "notes": "New 3D look: app icon, tab icons, pictures on empty lists and on the stream error card"
 }
