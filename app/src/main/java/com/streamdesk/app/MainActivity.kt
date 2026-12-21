@@ -543,7 +543,7 @@ private fun HomeScreen(
     // Something went wrong since the last look: say so, with the way to send it
     LaunchedEffect(Unit) {
         val n = Problems.unseen(context)
-        if (n == 0 || crashReport != null) return@LaunchedEffect
+        if (!Problems.OFFER_REPORTS || n == 0 || crashReport != null) return@LaunchedEffect
         delay(STARTUP_QUIET_MS)
         val what = if (n == 1) "a problem" else "$n problems"
         if (context.isTelevision()) {
@@ -798,12 +798,14 @@ private fun HomeScreen(
                                 AppMenuItem(text = { Text(t("Continue from TV")) }, onClick = {
                                     moreMenu = false; dialog = HomeDialog.PickTv(TvJob.TakeOver)
                                 })
-                                AppMenuItem(text = { Text(t("Send problem report")) }, onClick = {
-                                    moreMenu = false; dialog = HomeDialog.Report(Problems.report(context))
-                                })
-                                AppMenuItem(text = { Text(t("Problems from TV")) }, onClick = {
-                                    moreMenu = false; dialog = HomeDialog.PickTv(TvJob.Logs)
-                                })
+                                if (Problems.OFFER_REPORTS) {
+                                    AppMenuItem(text = { Text(t("Send problem report")) }, onClick = {
+                                        moreMenu = false; dialog = HomeDialog.Report(Problems.report(context))
+                                    })
+                                    AppMenuItem(text = { Text(t("Problems from TV")) }, onClick = {
+                                        moreMenu = false; dialog = HomeDialog.PickTv(TvJob.Logs)
+                                    })
+                                }
                             }
                             if (LocalIsTv.current) {
                                 AppMenuItem(text = { Text("Open on last channel: " + if (openLast) "On" else "Off") }, onClick = {
@@ -1583,8 +1585,10 @@ private fun HomeScreen(
                             }
                         }
                     })
-                    DrawerRow(R.drawable.ic3d_bug, t("Send problem report"), { closeDrawer(); dialog = HomeDialog.Report(Problems.report(context)) })
-                    DrawerRow(R.drawable.tab_tv, t("Problems from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.Logs) })
+                    if (Problems.OFFER_REPORTS) {
+                        DrawerRow(R.drawable.ic3d_bug, t("Send problem report"), { closeDrawer(); dialog = HomeDialog.Report(Problems.report(context)) })
+                        DrawerRow(R.drawable.tab_tv, t("Problems from TV"), { closeDrawer(); dialog = HomeDialog.PickTv(TvJob.Logs) })
+                    }
                     DrawerRow(R.drawable.ic3d_info, t("About"), { closeDrawer(); dialog = HomeDialog.About })
                 }
             }

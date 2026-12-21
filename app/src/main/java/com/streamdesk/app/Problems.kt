@@ -25,6 +25,13 @@ data class Problem(val time: Long, val kind: String, val message: String, val lo
  * Passwords never get in: messages go through the same redaction as the activity log.
  */
 object Problems {
+    /**
+     * Whether the app offers to send problems: "Send problem report" and "Problems from TV" in the menus, and the
+     * "Livio had a problem" notice at start. Hidden for now; problems are still written down, and turning this back
+     * on brings every one of those back.
+     */
+    const val OFFER_REPORTS = false
+
     private const val FILE = "problems.json"
     private const val MAX = 30
     private const val LOG_LINES = 120
