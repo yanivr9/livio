@@ -155,6 +155,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -985,9 +986,15 @@ private fun HomeScreen(
     val mainAccount = sources.firstOrNull { it.enabled } ?: sources.firstOrNull()
     val appVersion = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
     val homeScaffold: @Composable () -> Unit = {
+        // The Studio glow sits behind the whole home screen; the scaffold and its top bars are see-through so it shows
+        val clearBar = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
         Scaffold(
+            modifier = Modifier.studioGlow(),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,   // a clear scaffold can't pick its text colour itself
             topBar = {
                 if (!isTv && searchOpen) TopAppBar(
+                    colors = clearBar,
                     title = {
                         GlassSearchField(
                             value = query,
@@ -999,6 +1006,7 @@ private fun HomeScreen(
                         LaunchedEffect(Unit) { searchFocus.requestFocus() }
                     },
                 ) else if (!isTv) TopAppBar(
+                    colors = clearBar,
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) { Icon3d(R.drawable.ic3d_menu, contentDescription = t("Menu")) }
                     },
@@ -1899,7 +1907,7 @@ private fun PlaylistsPane(
         }
         items(pending, key = { "loading:$it" }) { link ->
             ListItem(
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 headlineContent = { Text(progress[link] ?: "Loading…") },
                 supportingContent = { MonoLine(link) },
                 trailingContent = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) },
@@ -1910,7 +1918,7 @@ private fun PlaylistsPane(
             var menu by remember { mutableStateOf(false) }
             ListItem(
                 modifier = Modifier.clickable { onShow(s) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 // The round selector: the playlist whose channels show. Choosing one turns the others off.
                 leadingContent = if (sources.size > 1) {
                     {
@@ -2132,7 +2140,7 @@ private fun ChannelRow(
     ListItem(
         modifier = modifier.onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(
-            containerColor = if (lit) Color.White else MaterialTheme.colorScheme.background,
+            containerColor = if (lit) Color.White else Color.Transparent,
             headlineColor = if (lit) FocusInk else MaterialTheme.colorScheme.onSurface,
             supportingColor = if (lit) FocusInkSoft else MaterialTheme.colorScheme.onSurfaceVariant,
             trailingIconColor = if (lit) FocusInkSoft else MaterialTheme.colorScheme.onSurfaceVariant,
