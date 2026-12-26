@@ -1,6 +1,6 @@
 {
-  "versionCode": 131,
-  "versionName": "4.10",
+  "versionCode": 132,
+  "versionName": "4.11",
   "apk": "StreamDesk.apk",
-  "notes": "The logo now switches on like a TV when Livio opens"
+  "notes": "Paused channels close on the TV, updates are easier to notice, and sign-in tries again when the server is busy"
 }
