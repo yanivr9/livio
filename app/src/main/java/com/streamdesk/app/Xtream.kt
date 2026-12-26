@@ -1,6 +1,7 @@
 package com.streamdesk.app
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -109,6 +110,10 @@ data class XtreamResult(
 )
 
 object Xtream {
+    private const val SIGN_IN_TRIES = 3
+    /** The pause before asking again (twice as long the second time). */
+    internal var retryMs = 2_000L
+
     /** Signs in and downloads the account's live channels, movies and series. Throws IOException with a readable message. */
     suspend fun load(
         requested: XtreamLogin,
@@ -118,7 +123,7 @@ object Xtream {
     ): XtreamResult = withContext(Dispatchers.IO) {
         onProgress("Signing in…")
         var effective = requested
-        val auth = try {
+        var auth = try {
             fetchText(effective.api(), preferredUserAgent)
         } catch (e: TlsException) {
             // Many IPTV panels serve plain http on ports like 8080; a typed https:// address can't work there
@@ -130,11 +135,22 @@ object Xtream {
         // fetchText may have switched an https:// address that only speaks http to plain http: use (and save) that
         if (PlainHttp.rewrite(effective.api()) != effective.api()) effective = effective.copy(server = "http://" + effective.base.substring("https://".length))
         val login = effective
+        // A busy server now and then answers with nothing, or half an answer: ask again before saying anything is wrong
+        var answer = parseObject(auth.text)?.optJSONObject("user_info")
+        var tries = 1
+        while (answer == null && tries < SIGN_IN_TRIES) {
+            AppLog.i("signin", "The server's answer can't be read (${auth.text.length} characters); trying again ($tries of ${SIGN_IN_TRIES - 1})")
+            delay(retryMs * tries)
+            tries++
+            auth = fetchText(login.api(), preferredUserAgent)
+            answer = parseObject(auth.text)?.optJSONObject("user_info")
+        }
         val ua = auth.userAgent
-        val root = parseObject(auth.text)
-            ?: throw IOException("this server doesn't answer like an IPTV login server. Check the server address")
-        val user = root.optJSONObject("user_info")
-            ?: throw IOException("this server doesn't answer like an IPTV login server. Check the server address")
+        val user = answer ?: throw IOException(
+            // Empty or broken data comes from a login server having trouble; a web page or other text from a wrong address
+            if (auth.text.isBlank() || auth.text.trimStart().first() in "{[") "the server sent an answer that can't be read. It may be busy: try again in a few minutes"
+            else "this server doesn't answer like an IPTV login server. Check the server address"
+        )
         if (user.optString("auth") != "1") {
             AppLog.e("signin", "Server says the username or password is wrong")
             throw IOException("the username or password is wrong")

@@ -46,7 +46,33 @@ object Updates {
         info.takeIf { isNewer(it, installedCode(context)) }.also { lastCheck = System.currentTimeMillis() to it }
     }
 
-    private const val RECHECK_MS = 30 * 60_000L
+    /**
+     * Whether to bring up [info] now: a version is offered once, then again a day later if the app is still open.
+     * [offered] is the page on the channels screen, [told] the line over the picture on a TV.
+     */
+    fun shouldOffer(info: UpdateInfo, now: Long = System.currentTimeMillis()) = offeredAt.isDue(info, now)
+    fun offered(info: UpdateInfo, now: Long = System.currentTimeMillis()) { offeredAt = info.code to now }
+
+    /** Not when the page itself was shown today. */
+    fun shouldTell(info: UpdateInfo, now: Long = System.currentTimeMillis()) = toldAt.isDue(info, now) && shouldOffer(info, now)
+    fun told(info: UpdateInfo, now: Long = System.currentTimeMillis()) { toldAt = info.code to now }
+
+    private fun Pair<Int, Long>?.isDue(info: UpdateInfo, now: Long) =
+        this == null || first != info.code || now - second >= REMIND_MS
+
+    internal fun resetForTests(found: UpdateInfo? = null) {
+        offeredAt = null
+        toldAt = null
+        lastCheck = found?.let { System.currentTimeMillis() to it }
+    }
+
+    @Volatile private var offeredAt: Pair<Int, Long>? = null
+    @Volatile private var toldAt: Pair<Int, Long>? = null
+
+    /** How often an app that stays open looks for a new version. */
+    const val LOOK_AGAIN_MS = 6 * 60 * 60_000L
+    private const val REMIND_MS = 24 * 60 * 60_000L
+    const val RECHECK_MS = 30 * 60_000L
     @Volatile private var lastCheck: Pair<Long, UpdateInfo?>? = null
 
     /**
