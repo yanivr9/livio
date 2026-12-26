@@ -22,6 +22,8 @@ class XtreamTest {
     private lateinit var base: String
     private var status = "Active"
     private var moviesBroken = false
+    private val badSignIns = ArrayDeque<String>()   // what the server answers to the first sign-ins, instead of the account
+    private var signIns = 0
     private var dropFirstConnection = false   // makes the first connection fail like a TLS handshake with a plain-http server
 
     @Before
@@ -40,6 +42,10 @@ class XtreamTest {
                 if (url.encodedPath != "/player_api.php") return MockResponse().setResponseCode(404)
                 if (url.queryParameter("username") != "amy" || url.queryParameter("password") != "s3cret") {
                     return json("""{"user_info":{"auth":0}}""")
+                }
+                if (url.queryParameter("action") == null) {
+                    signIns++
+                    badSignIns.removeFirstOrNull()?.let { return json(it) }
                 }
                 return when (url.queryParameter("action")) {
                     null -> json(
@@ -66,11 +72,15 @@ class XtreamTest {
             }
         }
         server.start()
+        Xtream.retryMs = 10
         base = server.url("/").toString()
     }
 
     @After
-    fun stop() = server.shutdown()
+    fun stop() {
+        Xtream.retryMs = 2_000
+        server.shutdown()
+    }
 
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
@@ -138,6 +148,45 @@ class XtreamTest {
         } catch (e: Exception) {
             assertTrue(e.message!!, e.message!!.startsWith("the account is expired (it ran until "))
         }
+    }
+
+    /** 2026-12-24: one unreadable answer from a busy server was reported as a wrong server address. */
+    @Test
+    fun anUnreadableAnswerIsAskedAgain() = runBlocking {
+        badSignIns += listOf("", """{"user_info":{"auth":1,"sta""")
+        assertEquals(4, Xtream.load(XtreamLogin(base, "amy", "s3cret")).channels.size)
+        assertEquals(3, signIns)
+    }
+
+    private fun signInError(answer: String): String = runBlocking {
+        repeat(5) { badSignIns += answer }
+        try {
+            Xtream.load(XtreamLogin(base, "amy", "s3cret"))
+            throw AssertionError("expected an error")
+        } catch (e: java.io.IOException) {
+            e.message!!
+        }
+    }
+
+    @Test
+    fun aServerThatStaysUnreadableIsNotCalledAWrongAddress() {
+        val message = signInError("")
+        assertTrue(message, message.contains("try again in a few minutes") && !message.contains("address"))
+        assertEquals(3, signIns)   // and it isn't asked for ever
+    }
+
+    @Test
+    fun aWebPageMeansAWrongAddress() {
+        val message = signInError("<html>Welcome</html>")
+        assertTrue(message, message.contains("Check the server address"))
+    }
+
+    @Test
+    fun aWrongPasswordIsNotAskedAgain() = runBlocking {
+        badSignIns += """{"user_info":{"auth":0}}"""
+        val message = runCatching { Xtream.load(XtreamLogin(base, "amy", "s3cret")) }.exceptionOrNull()?.message
+        assertEquals("the username or password is wrong", message)
+        assertEquals(1, signIns)
     }
 
     @Test

@@ -94,6 +94,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -164,7 +165,17 @@ class PlayerActivity : ComponentActivity() {
     // one screen while its connection stays open: after IDLE_CLOSE_MS it is closed, and opened again on return
     private val idleHandler = Handler(Looper.getMainLooper())
     private val closeIdle = Runnable {
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || player.isPlaying || !streamOpen || !liveLike()) return@Runnable
+        if (player.isPlaying || !streamOpen || !liveLike()) return@Runnable
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            // A TV box whose TV was switched off: Android pauses the sound, but the player stays "on screen" for days
+            if (!isTv || player.playWhenReady) return@Runnable
+            AppLog.i("player", "  paused for ${IDLE_CLOSE_MS / 1000}s on the TV: closing the stream so the account's screen is free")
+            handler.removeCallbacksAndMessages(null)
+            player.stop()
+            streamOpen = false
+            status = Status("Paused. Press OK to keep watching.")
+            return@Runnable
+        }
         AppLog.i("player", "  not playing for ${IDLE_CLOSE_MS / 1000}s off the screen: closing the stream so the account's screen is free")
         player.stop()
         streamOpen = false
@@ -172,6 +183,24 @@ class PlayerActivity : ComponentActivity() {
         pausedByStop = true
         stopService(Intent(this, PlaybackService::class.java))
     }
+
+    /** Starts (again) the wait before a stream that isn't playing is closed: off the screen, or paused on a TV. */
+    private fun watchIdle() {
+        idleHandler.removeCallbacks(closeIdle)
+        if (player.isPlaying || castTarget != null) return
+        val onScreen = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (!onScreen || (isTv && !player.playWhenReady)) idleHandler.postDelayed(closeIdle, IDLE_CLOSE_MS)
+    }
+
+    /** TV: Android paused the channel (the TV was off, another app took the sound) and nothing starts it again by itself. */
+    private fun pausedOnTv() = isTv && castTarget == null && !player.playWhenReady
+
+    /** TV: carries on after a pause. Live TV is opened again, at what's on now; a movie goes on where it was. */
+    private fun resumeOnTv() {
+        AppLog.i("tap", "Keep watching after a pause")
+        if (liveLike() || !streamOpen) play(index) else player.play()
+    }
+
     private var videoOffInBackground = false   // the sound plays on in the background, so the picture was switched off
     private var closedInBackground = false   // a live stream was closed (not just paused) when the app left the screen
 
@@ -270,6 +299,8 @@ class PlayerActivity : ComponentActivity() {
             }
         }
 
+        if (isTv) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { tellAboutUpdates() } }
+
         // Record when the phone turns its screen off, so a black screen can be told apart from a stopped video
         ContextCompat.registerReceiver(this, screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         goFullscreen()
@@ -297,7 +328,8 @@ class PlayerActivity : ComponentActivity() {
                 val onScreen = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || isInPictureInPictureMode
                 if (onScreen) updateStats()
                 val watched = onScreen || videoOffInBackground   // on screen, or its sound playing in the background
-                bufferingFor = if (watched && player.playbackState == Player.STATE_BUFFERING && castTarget == null) bufferingFor + 1 else 0
+                // (paused while it was still loading isn't frozen: reconnecting would start it again by itself)
+                bufferingFor = if (watched && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING && castTarget == null) bufferingFor + 1 else 0
                 if (bufferingFor >= STALL_SECONDS && reachedReady && liveLike()) {
                     bufferingFor = 0
                     reconnectLive("frozen for $STALL_SECONDS s")
@@ -362,6 +394,7 @@ class PlayerActivity : ComponentActivity() {
         if (pausedByStop && closedInBackground) load() else if (pausedByStop) player.play()
         closedInBackground = false
         pausedByStop = false
+        if (!player.playWhenReady) watchIdle()   // still paused: on a TV it closes after a while here too
     }
 
     override fun onStop() {
@@ -375,6 +408,8 @@ class PlayerActivity : ComponentActivity() {
             // Nothing is playing (paused, failed, or on the TV): no background sound and no "Playing" notice
             handler.removeCallbacksAndMessages(null)
             stopService(Intent(this, PlaybackService::class.java))
+            // Already paused when leaving: no pause follows to start the wait, so start it here
+            if (castTarget == null && !player.playWhenReady && status?.isError != true) watchIdle()
             return
         }
         if (!isTv && BackgroundAudio.enabled(this)) {
@@ -611,6 +646,33 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * TV: a box often goes straight to a channel and stays there for days, so the new-version page on the channels screen
+     * is never seen. Says so over the picture, at most once a day; Back then shows how to get it.
+     */
+    private suspend fun tellAboutUpdates() {
+        delay(UPDATE_FIRST_LOOK_MS)
+        var found: UpdateInfo? = null
+        var nextCheck = 0L
+        while (true) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (player.isPlaying && now >= nextCheck) {
+                val result = runCatching { Updates.check(this) }
+                found = result.getOrNull()
+                nextCheck = now + if (result.isSuccess) Updates.LOOK_AGAIN_MS else Updates.RECHECK_MS
+            }
+            val info = found
+            if (info != null && player.isPlaying && status == null && banner == null && !listOpen && Updates.shouldTell(info)) {
+                Updates.told(info)
+                AppLog.i("update", "Livio ${info.name} is ready: said so over the picture")
+                banner = "Livio ${info.name} is ready. Press Back to see how to get it."
+                bannerHandler.removeCallbacks(hideBanner)
+                bannerHandler.postDelayed(hideBanner, UPDATE_NOTICE_MS)
+            }
+            delay(60_000)
+        }
+    }
+
     /** A number key on the remote: wait a moment for more digits (or OK), then go to that channel. */
     private fun typeNumber(digit: Int) {
         typedNumber.press(digit)
@@ -679,7 +741,7 @@ class PlayerActivity : ComponentActivity() {
                 if (event.repeatCount == 0) when (action) {
                     TvAction.ChannelUp -> zap(1)
                     TvAction.ChannelDown -> zap(-1)
-                    TvAction.Select -> if (status?.isError == true) play(index) else if (queue.size > 1) listOpen = true else showBanner()
+                    TvAction.Select -> if (status?.isError == true) play(index) else if (pausedOnTv()) resumeOnTv() else if (queue.size > 1) listOpen = true else showBanner()
                     TvAction.Menu -> if (hasQualities) showQualityPicker() else showStats = !showStats
                     TvAction.ShowInfo -> showBanner()
                 }
@@ -708,13 +770,11 @@ class PlayerActivity : ComponentActivity() {
                 else -> "reason $reason"
             }
             AppLog.i("player", "  ${if (playWhenReady) "play" else "pause"} requested by $why")
+            if (!playWhenReady) watchIdle()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            idleHandler.removeCallbacks(closeIdle)
-            if (!isPlaying && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && castTarget == null) {
-                idleHandler.postDelayed(closeIdle, IDLE_CLOSE_MS)
-            }
+            watchIdle()
         }
 
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
@@ -821,6 +881,7 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun onSlowStart() {
         if (reachedReady || castTarget != null || status?.isError == true) return
+        if (pausedOnTv() && liveLike()) { closeIdle.run(); return }   // paused before it started
         slowStarts++
         AppLog.e("player", "  no picture after ${START_TIMEOUT_MS / 1000}s (attempt $slowStarts)")
         player.stop()
@@ -865,6 +926,11 @@ class PlayerActivity : ComponentActivity() {
 
     /** A live stream stopped (the provider closed it, the network blinked, or it froze): open it again, with growing pauses. */
     private fun reconnectLive(reason: String) {
+        if (pausedOnTv()) {   // opening it again would also start it, with the TV off
+            AppLog.i("player", "  $reason while paused: not reconnecting")
+            closeIdle.run()
+            return
+        }
         if (retries >= LIVE_MAX_RETRIES) {
             AppLog.e("player", "  gave up after $LIVE_MAX_RETRIES reconnects ($reason)")
             status = Status("The stream keeps stopping. Press OK or tap Try again, or check the internet connection.", isError = true)
@@ -1255,7 +1321,7 @@ class PlayerActivity : ComponentActivity() {
                             .background(if (focused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
                             .clickable {
                                 listOpen = false
-                                if (i != index) play(i)
+                                if (i != index) play(i) else if (pausedOnTv()) resumeOnTv()
                                 showBanner()
                             }
                             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -1428,6 +1494,8 @@ class PlayerActivity : ComponentActivity() {
         private val ACCOUNT_BUSY_CODES = setOf(458, 429)   // providers answer this when the account's screen limit is reached
         private const val BUSY_MAX_RETRIES = 11   // about 45 seconds: a provider can take that long to free a closed screen
         private const val IDLE_CLOSE_MS = 60_000L
+        private const val UPDATE_FIRST_LOOK_MS = 15_000L
+        private const val UPDATE_NOTICE_MS = 10_000L
         private const val TURN_SETTLE_MS = 400L   // the phone must point the new way this long before the picture turns
         private const val BUSY_RETRY_MS = 4_000L
         private const val SWITCH_GAP_MS = 1_200L

@@ -8,7 +8,10 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.SupervisorJob
@@ -534,11 +537,22 @@ private fun HomeScreen(
             else notify(if (found == null) "No QR code found in that picture." else "That QR code isn't a Livio account.")
         }
     }
-    // A new version, if there is one: ask once when the app opens
-    LaunchedEffect(Unit) {
-        delay(STARTUP_QUIET_MS * 2)
-        val found = runCatching { Updates.check(context) }.getOrNull()
-        if (found != null && dialog == null) dialog = HomeDialog.Update(found)
+    // A new version, if there is one: asked when the channels screen shows (also on coming back from a channel) and every
+    // few hours while it stays open, as on a TV box that is never closed. Each version is offered once a day at most
+    val homeLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(homeLifecycle) {
+        homeLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            delay(STARTUP_QUIET_MS * 2)
+            while (true) {
+                val found = runCatching { Updates.check(context) }.getOrNull()
+                if (found != null && Updates.shouldOffer(found)) {
+                    snapshotFlow { dialog }.first { it == null }   // something else is open: wait for it to close
+                    dialog = HomeDialog.Update(found)
+                    Updates.offered(found)
+                }
+                delay(Updates.LOOK_AGAIN_MS)
+            }
+        }
     }
     // Something went wrong since the last look: say so, with the way to send it
     LaunchedEffect(Unit) {
